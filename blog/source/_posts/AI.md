@@ -170,6 +170,13 @@ bridge 在 Windows 上使用计划任务维持后台服务。每个 profile 的�
 | `anything2explainer` | [Vincentwei1021/anything2explainer](https://github.com/Vincentwei1021/anything2explainer) | 将主题或文章制作成带配音、字幕和章节进度条的 MG 科普视频。 |
 | `claude-video` | [bradautomates/claude-video](https://github.com/bradautomates/claude-video) | 抽帧 + 音频转写近似理解视频 `$watch` |
 
+### 设计与图表
+| Skill | 来源 | 作用 |
+| --- | --- | --- |
+| `archify` | [tt-a1i/archify](https://github.com/tt-a1i/archify) | 自动生成可交互的架构图 |
+| `diagram-design` | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | 创建和编辑各种类型的图表和流程图。 |
+| `ppt-master` | [hugohe3/ppt-master](https://github.com/hugohe3/ppt-master) | 快速创建和编辑演示文稿。 |
+
 ### anything2explainer：代码生成科普视频
 
 [anything2explainer](https://github.com/Vincentwei1021/anything2explainer) 是 Claude Code / Codex Skill。输入主题、语言和时长后，它会生成黑底 MG 风格的 1280×720 视频；画面使用 React + TypeScript 编写，并由 [Remotion](https://www.remotion.dev/) 按帧拼接和渲染。中文默认可使用 edge-tts `zh-CN-YunxiNeural` 配音。
@@ -690,3 +697,5 @@ Ref2VA 的可见参考关系只使用 `fully_preserved`、`partially_preserved`�
 ## F5-TTS
 [F5-TTS](https://github.com/SWivid/F5-TTS)
 安装cuda以加速
+
+Voicebox
