@@ -1,7 +1,7 @@
 ---
 title: DL：深度学习相关概念
 date: 2022-12-28 20:22:05
-updated: 2026-09-08
+updated: 2026-10-28
 mathjax: true
 tags:
 - 深度学习
@@ -538,6 +538,23 @@ def focal_loss(inputs, targets, alpha=0.25, gamma=2.0):
 ```
 
 公式与实现可对照 [Torchvision sigmoid_focal_loss](https://docs.pytorch.org/vision/stable/_modules/torchvision/ops/focal_loss.html)。
+
+### Varifocal Loss（VFL）
+
+**定位：训练阶段的检测损失，让分类分数同时反映类别与定位质量（IACS），间接改善 NMS 排序；不修改 NMS 的抑制规则，也不能替代框回归损失。**
+
+正样本先由样本分配规则匹配到 GT。普通 BCE / Focal Loss 对目标类别使用硬标签 1；VFL 则用预测框与 GT 的 IoU 作为该类别的软标签 $q$，背景及非目标类别取 0。例如匹配到“猫”的框 IoU=0.6，则猫类别目标值为 0.6：表示定位质量，而非“有 60% 概率是猫”。这也不同于按固定规则软化标签的 Label Smoothing。
+
+设 $p$ 为 sigmoid 预测分数：
+
+$$L_{VFL}(p,q)=\begin{cases}-q[q\ln p+(1-q)\ln(1-p)], & q>0,\\-\alpha p^\gamma\ln(1-p), & q=0.\end{cases}$$
+
+正样本以 IoU 为监督目标，再用额外的 $q$ 权重强调高质量框；负样本用 $p^\gamma$ 降低易分类背景的权重。原论文采用 $\alpha=0.75,\gamma=2$；实现时通常将 IoU 标签从梯度图中分离。
+
+- **适用与优势**：密集检测中分类分数与定位质量不一致时，让定位更准的框更有机会排在前面，供 NMS 优先保留；需要重新训练或微调。
+- **局限**：依赖框标注与样本分配质量；低 IoU 正样本的分类权重较小，需配合回归损失与训练策略评估。输出不再是纯类别概率，筛选阈值需重新验证。
+
+参考：[VarifocalNet 原论文](https://openaccess.thecvf.com/content/CVPR2021/html/Zhang_VarifocalNet_An_IoU-Aware_Dense_Object_Detector_CVPR_2021_paper.html)。
 
 ## RMI Loss（Region Mutual Information Loss）
 `RMI Loss` 常用于语义分割，本质上是把像素级监督扩展到“局部区域的统计相关性”约束。相比只看单像素分类误差的 CE/BCE，RMI 更关注邻域结构是否一致（边界、纹理、形状连续性）。
@@ -1283,6 +1300,23 @@ ROC 以 FPR 为横轴、TPR 为纵轴，通过改变同一组预测分数的分�
 二分类 ROC-AUC 可理解为随机正样本的分数高于随机负样本的概率（相同分数按半次计）。AUC=1 表示当前评估集上排序完美，0.5 对应随机排序基线；小于 0.5 时应检查分数方向、标签和数据分布。单个汇总值不能保证每个阈值下都满足业务要求。
 
 参考：[ROC-AUC 定义](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.roc_auc_score.html)。
+
+## Temperature Scaling（温度缩放）
+
+**定位：训练后的概率校准，适合模型预测过于自信或保守、需要按置信度进行拒识或转人工的场景。** 例如置信度约为 0.8 的一组预测，实际正确率也应接近 80%。
+
+冻结模型，对各类别 logits $z_k$ 使用同一个温度 $T>0$：
+
+$$p_k=\frac{\exp(z_k/T)}{\sum_j\exp(z_j/T)}.$$
+
+在接近部署分布的独立校准集上最小化负对数似然，拟合唯一参数 $T$，不使用测试集调参。$T>1$ 使概率更平缓，$0<T<1$ 使其更尖锐，$T=1$ 保持原概率。
+
+- **优势**：只拟合一个参数，无需重训网络；统一正温度保持单个样本内的类别排序，因此 argmax 分类准确率不变，但概率阈值决策可能变化。
+- **局限**：不能修复分类错误，也难以处理复杂的类别偏差；用可靠性图、ECE 和 NLL 检查效果，部署分布变化后需重新评估。
+
+VFL 学习类别与定位质量的联合评分，Temperature Scaling 校准概率，两者目标不同。检测中若要校准 VFL 分数，需先明确“正确”是否同时要求类别正确与 IoU 达标；不能直接把 IACS 当作纯类别概率。这里的温度用途也不同于蒸馏或生成采样。
+
+参考：[On Calibration of Modern Neural Networks](https://proceedings.mlr.press/v70/guo17a.html)。
 
 <span id="dl-resources"></span>
 <span id="参数量、激活显存、计算量与延迟"></span>
