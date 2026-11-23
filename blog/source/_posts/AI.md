@@ -168,6 +168,7 @@ bridge 在 Windows 上使用计划任务维持后台服务。每个 profile 的�
 | `cinematic-director-frame` | [zhu930824/cinematic-director-frame](https://github.com/zhu930824/cinematic-director-frame) | 生成具有导演风格、镜头语言和宽银幕构图的电影画面。 |
 | `chatcut` | [ChatCut-Inc/agent-plugin](https://github.com/ChatCut-Inc/agent-plugin) | 在 Codex 中完成素材导入、时间线剪辑、字幕、配音、生成和导出。 |
 | `anything2explainer` | [Vincentwei1021/anything2explainer](https://github.com/Vincentwei1021/anything2explainer) | 将主题或文章制作成带配音、字幕和章节进度条的 MG 科普视频。 |
+| `remotion-best-practices` 及配套技能 | [remotion-dev/skills](https://github.com/remotion-dev/skills) | Remotion 官方 Agent Skills，指导使用 React 编写动画、组织时间轴、预览和渲染视频。 |
 | `claude-video` | [bradautomates/claude-video](https://github.com/bradautomates/claude-video) | 抽帧 + 音频转写近似理解视频 `$watch` |
 
 ### 设计与图表
@@ -176,6 +177,30 @@ bridge 在 Windows 上使用计划任务维持后台服务。每个 profile 的�
 | `archify` | [tt-a1i/archify](https://github.com/tt-a1i/archify) | 自动生成可交互的架构图 |
 | `diagram-design` | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | 创建和编辑各种类型的图表和流程图。 |
 | `ppt-master` | [hugohe3/ppt-master](https://github.com/hugohe3/ppt-master) | 快速创建和编辑演示文稿。 |
+
+### Remotion 官方 Skills：代码动画与视频制作
+
+[remotion-dev/skills](https://github.com/remotion-dev/skills) 是 Remotion 官方维护的 Agent Skills 仓库。核心入口为 `remotion-best-practices`，配套技能覆盖项目创建、React 动画代码、素材、字幕、Studio、渲染、升级、三维及交互等方向；按任务读取相应技能，不必把所有功能都加入项目。
+
+安装整个技能仓库：
+
+```powershell
+npx skills add remotion-dev/skills
+```
+
+仅安装核心技能：
+
+```powershell
+npx skills add remotion-dev/skills --skill remotion-best-practices
+```
+
+2026-11-03 已通过 Codex skill-installer 安装仓库中的全部 13 个技能，位于 `C:\Users\Arrow\.codex\skills\remotion-*`。新技能在后续会话轮次中可用。安装技能只提供制作指导，不等于已安装 Remotion 项目依赖。
+
+使用时可明确要求：“使用 remotion-best-practices 和相关配套技能，制作无声、少文字、首尾循环的汽车科技动画；先交付短样片，再制作整片。”
+
+与 `anything2explainer` 的区别：官方技能主要指导技术实现，不预设科普讲解片风格；`anything2explainer` 提供分镜、图元、动效和质检流程，默认包含配音字幕。制作无声超长屏动画时，可借鉴后者的视觉方法，但需重做画布布局与镜头节奏，移除配音、字幕和不需要的 HUD。
+
+本次法雷奥汽车科技展示视频的项目目录为 `E:\Study\AI\valeo1024_video`，用于集中存放分镜、素材、Remotion 源码、预览及最终输出。活动给出的 `800×11064` 宽高顺序仍需确认，正式制作前先核实实际画布方向与播放设备参数。
 
 ### anything2explainer：代码生成科普视频
 
