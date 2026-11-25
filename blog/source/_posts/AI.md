@@ -136,12 +136,22 @@ bridge 在 Windows 上使用计划任务维持后台服务。每个 profile 的�
 
 ## Skills
 
+以下按用途收录 Agent Skills 及相关工具。Skill 主要提供任务指导；MCP、CLI、桌面软件或生成模型通常仍需单独配置。项目说明核对于 2026-11-25，收录不表示已在本机安装或完成实测。
+
 ### 搜索与技能发现
 
 | Skill | 来源 | 作用 |
 | --- | --- | --- |
 | `anysearch` | [anysearch-ai/anysearch-skill](https://github.com/anysearch-ai/anysearch-skill) | 实时网页搜索、垂直搜索、批量搜索和网页内容提取。 |
 | `find-skills` | [vercel-labs/skills](https://github.com/vercel-labs/skills) | 搜索并安装开放 Agent Skill。 |
+| `Agent-Reach` | [Panniantong/Agent-Reach](https://github.com/Panniantong/Agent-Reach) | 为 Agent 配置网页及 YouTube、GitHub、B站、小红书等平台的内容读取和搜索能力；部分渠道需要登录或额外配置。原记录中的 `agent-reach/agent-reach` 未找到，对应项目应以此仓库为准。 |
+
+相关发现入口（榜单与资料仓库）：
+
+| 入口 | 来源 | 作用 |
+| --- | --- | --- |
+| `github-hot-list` | [Qurite/github-hot-list](https://github.com/Qurite/github-hot-list) | 自动汇总 GitHub 热门项目周报、Star 增长和趋势，用于发现开源工具。 |
+| Linkly Skills 榜单 | [linkly.ai/zh/skills](https://linkly.ai/zh/skills) | 聚合多个技能平台的数据，提供综合、安装量、趋势和维护活跃等榜单；查看排名后仍需核对原始仓库、依赖和权限。 |
 
 ### 软件开发
 
@@ -153,6 +163,18 @@ bridge 在 Windows 上使用计划任务维持后台服务。每个 profile 的�
 | `OpenResearch` | [alphaXiv/OpenResearch](https://github.com/alphaXiv/OpenResearch) | 科研工作流系统 |
 | `graphify` | [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) | 理解项目，构建知识图谱：`graphify explain "YOLOXHead"` |
 | `last30days-skill-cn` | [Jesseovo/last30days-skill-cn](https://github.com/Jesseovo/last30days-skill-cn) | 最近 30 天中文互联网搜索研究能力 |
+| `REA`（Reverse Engineer Anything） | [morluto/rea](https://github.com/morluto/rea) | 通过 MCP/CLI 分析原生程序、JavaScript/Electron、网页、.NET、APK 和固件等，依据代码及运行证据解释功能。Skill 提供调查方法，实际分析需要 REA 工具；深入原生反编译还需适用的 Ghidra、IDA、Hopper 等引擎。 |
+| `pytorch-patterns` | [affaan-m/ECC](https://github.com/affaan-m/ECC/blob/main/skills/pytorch-patterns/SKILL.md) | PyTorch 模型、训练循环、数据加载和实验复现的开发实践，用于代码审查、训练问题排查、显存及速度优化。 |
+
+### 学习与辅导
+
+| Skill | 来源 | 作用 |
+| --- | --- | --- |
+| `socratic-tutor` | [janestreet/agent_skills](https://github.com/janestreet/agent_skills/blob/master/socratic-tutor/SKILL.md) | Jane Street 的苏格拉底式学习辅导：先诊断基础，再建立 0～5 级技能地图，一次问一道题，穿插复习和最终考核。 |
+
+`socratic-tutor` 适合系统学习、技术面试训练和知识查漏补缺。默认目标为 4/5（能独立完成），要求完整掌握时目标为 5/5（能讲授并处理边界情况）。答错后先缩小问题、引导推理，多次尝试仍失败时才直接解释并重新测试。它不会因普通事实问答自动进入教学模式。
+
+使用示例：“使用 Jane Street 的 socratic-tutor 带我学反向传播，先测试基础，再逐项训练。”可以用 `show progress` 查看进度、`harder` / `easier` 调整难度、`just tell me` 临时直接获得答案；`save state` 输出可粘贴到新会话的学习状态。
 
 ### 求职与面试
 
@@ -170,6 +192,32 @@ bridge 在 Windows 上使用计划任务维持后台服务。每个 profile 的�
 | `anything2explainer` | [Vincentwei1021/anything2explainer](https://github.com/Vincentwei1021/anything2explainer) | 将主题或文章制作成带配音、字幕和章节进度条的 MG 科普视频。 |
 | `remotion-best-practices` 及配套技能 | [remotion-dev/skills](https://github.com/remotion-dev/skills) | Remotion 官方 Agent Skills，指导使用 React 编写动画、组织时间轴、预览和渲染视频。 |
 | `claude-video` | [bradautomates/claude-video](https://github.com/bradautomates/claude-video) | 抽帧 + 音频转写近似理解视频 `$watch` |
+| `OpenMontage` | [OpenMontageInc/OpenMontage](https://github.com/OpenMontageInc/OpenMontage) | 包含 Skills 和工具的视频制作系统，统筹研究、脚本、素材搜索或生成、配音、字幕、剪辑、合成和成片检查。 |
+| `HyperFrames` | [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) | 用 HTML/CSS/JavaScript、媒体素材和动画制作及编辑视频，渲染为 MP4；提供 Skill、CLI 和桌面 Studio，适合动态字幕、产品演示和科普动画。 |
+| `AutoClip` | [zhouxiaoka/autoclip](https://github.com/zhouxiaoka/autoclip) | 将播客、访谈、课程和直播录像自动剪成短视频，提供精彩片段提取、人物跟踪、横转竖、字幕、封面和标题；支持桌面、CLI/MCP 及 Skill 入口。 |
+
+### OpenMontage、HyperFrames 与 AutoClip 怎么选
+
+三者存在功能重叠，但核心流程不同。以下选择依据官方文档与部署要求整理，尚未使用同一素材进行效果或性能实测。
+
+| 对比 | OpenMontage | HyperFrames | AutoClip |
+| --- | --- | --- | --- |
+| 核心定位 | 组织完整的视频制作流程 | 视频编辑、代码动画与渲染 | 从长视频中自动提取短片 |
+| 典型输入 | 主题、脚本、参考视频或素材 | 创意、脚本、图片或已有视频 | 长视频、链接或直播录像 |
+| 主要产物 | 脚本、素材、配音、字幕及完整成片 | 可修改的视频项目及 MP4 | 多条短视频、字幕、封面及标题 |
+| 适合任务 | 从主题开始统筹制作、调用多种素材和生成服务 | 定制画面、动态排版、动画、局部修改 | 播客/访谈/课程切片、人物跟踪、多平台适配 |
+| 使用入口 | 主要由 AI 编程助手运行项目及制作流水线 | 桌面 Studio、Skill、CLI | 桌面软件、Skill、CLI、MCP |
+| 配置判断 | 涉及 Python、Node.js、FFmpeg 和可选服务，配置环节较多 | 本地 CLI 依赖相对集中，也可使用桌面入口 | Windows 桌面版内置 Python 和 FFmpeg，切片流程较集中 |
+
+选择建议：
+
+- 长访谈、课程或直播需要批量提取短视频：优先 **AutoClip**。
+- 制作科普动画、产品宣传片、动态字幕，或希望通过 Codex 反复修改某一镜头：优先 **HyperFrames**。
+- 希望从主题开始统筹脚本、搜集或生成素材、配音和剪辑：考虑 **OpenMontage**。
+
+OpenMontage 可以使用 HyperFrames 或 Remotion 作为合成工具，二者可以配合。HyperFrames 当前也支持已有视频剪辑和桌面编辑，不能只理解为底层渲染引擎。AutoClip 支持配置 Ollama / LM Studio 与 Whisper / SenseVoice 走本地处理；离线能力取决于所选模型与配置。开源本地功能与云端模型费用应分开核算，调用付费生成或分析服务仍可能产生费用。
+
+来源：[OpenMontage 工具与合成说明](https://github.com/OpenMontageInc/OpenMontage#what-you-get-with-zero-api-keys)、[HyperFrames 功能说明](https://github.com/heygen-com/hyperframes#what-you-can-make)、[AutoClip 用法与部署](https://github.com/zhouxiaoka/autoclip#quick-start)。
 
 ### 设计与图表
 | Skill | 来源 | 作用 |
@@ -177,6 +225,15 @@ bridge 在 Windows 上使用计划任务维持后台服务。每个 profile 的�
 | `archify` | [tt-a1i/archify](https://github.com/tt-a1i/archify) | 自动生成可交互的架构图 |
 | `diagram-design` | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | 创建和编辑各种类型的图表和流程图。 |
 | `ppt-master` | [hugohe3/ppt-master](https://github.com/hugohe3/ppt-master) | 快速创建和编辑演示文稿。 |
+| `impeccable` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | 前端设计与美化，覆盖字体、配色、布局、动效、响应式、可访问性及设计审查；可针对现有页面或单个组件执行 critique、audit、polish 等操作。 |
+
+### 生活与保险咨询
+
+| Skill | 来源 | 作用 |
+| --- | --- | --- |
+| `insurance-advisor-china` | [mnetfairy 发布的技能说明](https://skillhub.360.com/skills/insurance-advisor-china) | 面向中国大陆个人及家庭，辅助分析保障缺口、比较产品、估算保费、设计保险配置，并回答投保与理赔问题。 |
+
+保险产品库与计算结果受数据版本影响，使用前应核对当前产品条款、费率和核保要求。这里记录的是技能用途，不代表其推荐产品或销售渠道已获独立验证。
 
 ### Remotion 官方 Skills：代码动画与视频制作
 
