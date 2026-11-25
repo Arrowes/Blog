@@ -216,6 +216,134 @@ total_loss = loss_1 + loss_2
 | **干预逻辑** | **随遇而安：** 难的任务就降低权重，防止它捣乱。 | **劫富济贫：** 难的任务就加大权重，强迫它跟上进度。 |
 | **适用场景** | 任务之间难度差异大、有些任务天生带噪音（如深度估计、特征回归）。 | 任务之间理应齐头并进，但因为量级问题导致某些任务被忽视。 |
 
+## 自动混合精度训练：autocast、GradScaler 与 AmpOptimWrapper
+
+AMP（Automatic Mixed Precision，自动混合精度）让不同运算使用合适的精度，在兼顾数值稳定性的同时，提高训练速度并减少部分显存开销。实际收益取决于硬件、模型和算子，并不意味着显存占用一定减半。
+
+| 工具 | 所属框架 | 主要职责 |
+| --- | --- | --- |
+| `torch.autocast` | PyTorch | 在指定区域内，按算子规则选择计算精度 |
+| `torch.amp.GradScaler` | PyTorch | 缩放 loss 和梯度，减少 FP16 反向传播中的梯度下溢 |
+| `AmpOptimWrapper` | MMEngine | 封装混合精度上下文、梯度缩放和优化器更新流程 |
+
+**autocast 与 GradScaler 相互独立，需要分别启用；使用标准 MMEngine 训练流程时，AmpOptimWrapper 会统一管理两者。**
+
+### autocast：自动选择运算精度，loss 也适用
+
+```python
+with torch.autocast(device_type="cuda", dtype=torch.float16):
+    output = model(x)
+    loss = loss_fn(output, target)
+```
+
+`autocast` 根据具体算子决定精度，而不是根据变量名或者“这一层是不是 loss”决定。在 CUDA FP16 autocast 中，矩阵乘法、卷积等通常使用 FP16，`cross_entropy`、`mse_loss` 等算子按规则使用 FP32。因此，`output` 可以是 FP16，而 `loss` 是 FP32。
+
+自定义 loss 的精度取决于内部算子、输入类型及显式指定的 dtype，不能认为所有 loss 都会自动转换为 FP32。可用 `output.dtype`、`loss.dtype` 检查张量类型，但它们不能代表整个计算过程的精度。
+
+通常保留模型参数为 FP32，不需要手动调用 `model.half()` 或 `x.half()`。autocast 主要包住前向传播和 loss 计算，反向传播放在上下文外；反向算子的精度跟随对应的前向运算。
+
+如果某段自定义 loss 必须使用 FP32，可局部关闭 autocast，并显式转换浮点输入：
+
+```python
+with torch.autocast("cuda", dtype=torch.float16):
+    output = model(x)
+    with torch.autocast("cuda", enabled=False):
+        loss = custom_loss(output.float(), target)
+```
+
+这里假设 `target` 已具有损失函数要求的类型；分类标签通常保持整数，浮点目标则按需要转换。关闭 autocast 本身不会自动把已有的 FP16 张量转换为 FP32。
+
+算子规则参考：[PyTorch AMP 文档](https://docs.pytorch.org/docs/stable/amp.html)。
+
+### GradScaler：为什么先放大 loss，再还原梯度
+
+FP16 的数值范围有限，反向传播中的小梯度可能下溢为 0，导致对应参数丢失学习信号。GradScaler 先将 loss 乘以缩放系数，再进行反向传播；根据链式法则，梯度也被放大相同倍数。更新参数前再除以该系数，理想情况下保持原本的更新幅度，不等于调大学习率。
+
+例如，假设某个中间梯度为 `1e-8`，在 FP16 中可能舍入为 0；若 loss 先乘以 `65536`，对应梯度的理论值变为约 `6.55e-4`，更容易被表示。常见 AMP 设置中的参数及其累积梯度保持 FP32，使最终还原的小梯度可以被保存；实际效果仍受整个计算过程的舍入误差影响。
+
+动态缩放的过程：
+
+1. `scaler.scale(loss).backward()`：先放大 loss，再执行反向传播。
+2. `scaler.step(optimizer)`：还原该优化器管理的梯度，检查 `inf` / `NaN`；正常时调用 `optimizer.step()`，异常时跳过这次更新。
+3. `scaler.update()`：出现溢出时降低缩放系数，连续若干步正常后可增大系数。
+
+**即使最终 loss 是 FP32，反向传播仍可能经过 FP16 运算，所以依然可能需要 GradScaler。** 它也不是解决所有 NaN 的通用办法：数据异常、loss 本身不稳定、模型不适合 FP16 等问题仍需单独排查。
+
+### PyTorch 常用训练写法
+
+以下假设 `model` 已在 CUDA 上，且已定义 `loader`、`loss_fn` 和 `optimizer`。使用当前推荐的 `torch.amp.GradScaler` 接口，旧项目中可能看到 `torch.cuda.amp.GradScaler`。
+
+```python
+import torch
+
+# 在训练循环外创建一次，保留动态缩放状态
+scaler = torch.amp.GradScaler("cuda")
+
+for x, target in loader:
+    x = x.to("cuda")
+    target = target.to("cuda")
+    optimizer.zero_grad(set_to_none=True)
+
+    # 前向传播和 loss 计算
+    with torch.autocast("cuda", dtype=torch.float16):
+        output = model(x)
+        loss = loss_fn(output, target)
+
+    # 反向传播在 autocast 上下文外
+    scaler.scale(loss).backward()
+
+    # 如果需要梯度裁剪，必须先还原梯度
+    scaler.unscale_(optimizer)
+    torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+
+    scaler.step(optimizer)
+    scaler.update()
+```
+
+不需要梯度裁剪时，删除 `unscale_` 和 `clip_grad_norm_` 两行即可，`scaler.step()` 会负责还原梯度。不要再额外调用一次 `optimizer.step()`，否则可能重复更新参数。梯度累积时，应在一次累积完成后再还原、裁剪和更新；累积期间保持缩放系数不变。
+
+| 场景 | autocast | GradScaler |
+| --- | --- | --- |
+| FP16 混合精度训练 | 使用 | 通常使用 |
+| BF16 混合精度训练 | 使用 | 通常不需要 |
+| 混合精度推理 | 使用 | 不需要，没有反向传播 |
+
+BF16 的指数范围与 FP32 相同，通常不需要通过梯度缩放防止下溢，但有效精度仍低于 FP32。以上示例使用 FP16；选择 BF16 时还需要硬件和算子支持。
+
+训练、梯度裁剪和累积示例参考：[PyTorch AMP examples](https://docs.pytorch.org/docs/stable/notes/amp_examples.html)。
+
+### MMEngine：使用 AmpOptimWrapper
+
+`AmpOptimWrapper` 是 `OptimWrapper` 的子类，内部仍使用 AdamW、SGD 等优化器，只是额外接管混合精度训练流程。它适用于基于 MMEngine 的训练框架，例如 MMDetection 3.x；旧版 MMDetection 2.x 的 MMCV Runner / FP16 Hook 配置不能直接照搬。
+
+```python
+optim_wrapper = dict(
+    type='AmpOptimWrapper',
+    dtype='float16',
+    loss_scale='dynamic',
+    optimizer=dict(type='AdamW', lr=1e-4, weight_decay=0.01),
+    clip_grad=dict(max_norm=1.0, norm_type=2),
+)
+```
+
+`dtype` 控制 autocast 的低精度类型；`loss_scale='dynamic'` 是默认设置，使用动态梯度缩放；`clip_grad` 是可选的梯度裁剪配置。继承已有配置时，应核对合并后的优化器字段，避免把不同优化器不兼容的参数混在一起。
+
+标准 MMEngine `BaseModel.train_step` 会通过包装器开启上下文并更新参数，通常不用再手动创建 GradScaler。自己编写循环时，假设 `optim_wrapper` 已经是构建好的包装器对象，可写成：
+
+```python
+with optim_wrapper.optim_context(model):
+    output = model(x)
+    loss = loss_fn(output, target)
+
+optim_wrapper.update_params(loss)
+```
+
+`optim_context()` 开启 autocast 上下文；`update_params()` 管理反向传播、参数更新和梯度清理，也支持配置梯度累积。不要在外面再套一套手动 scaler 更新流程。
+
+注意版本差异：MMEngine 0.10.7 的实现即使指定 `dtype='bfloat16'`，也不会仅凭 dtype 自动禁用 GradScaler；不能把原生 PyTorch 中“BF16 通常不需要 scaler”的用法直接当成包装器的自动行为。实际行为以项目安装版本为准。
+
+参考：[AmpOptimWrapper API](https://mmengine.readthedocs.io/en/stable/api/generated/mmengine.optim.AmpOptimWrapper.html)、[实现源码](https://mmengine.readthedocs.io/en/v0.10.7/_modules/mmengine/optim/optimizer/amp_optimizer_wrapper.html)、[优化器包装器教程](https://mmengine.readthedocs.io/en/stable/tutorials/optim_wrapper.html)。
+
 ## 模型权重和偏置初始化
 优秀的初始化策略是模型稳定且快速收敛的基石。在现代卷积神经网络（如 3D BEV 感知、目标检测）中，初始化通常分为两部分：针对隐藏层权重（Weight）**的 Kaiming 初始化，以及针对**输出层偏置（Bias）的稀疏类先验初始化。
 
