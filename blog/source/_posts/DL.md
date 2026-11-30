@@ -1,7 +1,7 @@
 ---
 title: DL：深度学习相关概念
 date: 2022-12-28 20:22:05
-updated: 2026-10-28
+updated: 2026-11-30
 mathjax: true
 tags:
 - 深度学习
@@ -23,7 +23,7 @@ tags:
 | 6 | [检测后处理](#dl-postprocessing) | NMS 按什么规则去重？工程变体有哪些适用条件？ |
 | 7 | [评估与资源开销](#dl-metrics) | AP、ROC-AUC、FLOPs、参数量和显存分别衡量什么？ |
 | 8 | [并行训练与联邦学习](#dl-distributed) | 多设备之间同步梯度还是参数？ |
-| 9 | [辅助算法](#dl-algorithms) / [复习自测](#dl-review) | 距离与匹配如何用于检测？能否解释易混淆点？ |
+| 9 | [辅助算法](#dl-algorithms) / [复习自测](#dl-review) | 距离、匹配和遗传搜索如何应用？能否解释易混淆点？ |
 
 入门材料：[从机器学习谈起](https://www.cnblogs.com/subconscious/p/4107357.html)、[从神经元到深度学习](https://www.cnblogs.com/subconscious/p/5058741.html)、[卷积讲解视频](https://www.bilibili.com/video/BV1sb411P7pQ/)、[DL500问](https://github.com/scutan90/DeepLearning-500-questions)。公式和 API 说明优先对照各节给出的官方文档与原论文；项目实现记录会单独标明待核验内容。
 
@@ -1442,6 +1442,125 @@ $$d_1(P,Q)=\sum_i|p_i-q_i|$$
 以原始 DETR 为例，预测数量通常多于 GT，匹配代价由**负类别概率、框 L1 距离、负 GIoU**加权组成；未匹配查询用于学习 no-object。完成匹配后，训练损失再使用类别交叉熵及 L1/GIoU 框损失。因此，匹配代价不是把全部训练损失原样复制过去，也不是只计算普通 IoU。
 
 参考：[DETR 官方 matcher](https://github.com/facebookresearch/detr/blob/main/models/matcher.py)。
+
+<span id="dl-ga"></span>
+
+## 遗传算法（Genetic Algorithm，GA）
+
+GA 是一种**不依赖梯度的随机优化算法**：同时维护多个候选解，评估它们的表现，再通过选择、交叉和变异生成下一代。
+
+- **选择**：表现好的方案更容易被保留或参与繁殖。
+- **交叉**：组合两个方案的部分配置。
+- **变异**：随机修改部分配置，探索新的可能。
+
+不断重复，直到达到评估预算或效果不再明显改善。它适合离散、不可微或黑盒搜索，但评估成本可能很高，**不保证找到全局最优解**。
+
+### 与梯度下降的区别
+
+| 对比项 | 遗传算法 GA | 梯度下降、SGD、Adam |
+| --- | --- | --- |
+| 是否需要梯度 | 不需要，能评价方案好坏即可 | 需要目标函数对参数可微 |
+| 搜索方式 | 维护一批候选解，通过选择、交叉、变异更新 | 根据梯度更新一组参数 |
+| 变量类型 | 离散、连续或混合变量 | 主要用于连续参数 |
+| 计算成本 | 往往需要大量候选解评估 | 利用梯度同时更新大量参数 |
+| 深度学习应用 | 超参数、网络结构、特征选择 | 训练网络权重 |
+| 最优性 | 不保证找到全局最优 | 非凸问题中也不保证全局最优 |
+
+常见组合是：**外层 GA 搜索模型配置，内层 Adam / SGD 训练网络。**
+
+### 应用实例
+
+**1. 搜索模型超参数**
+
+一个个体表示一组配置，如 `[学习率, weight_decay, batch_size] = [0.001, 0.01, 32]`。每组配置训练模型，用验证集指标评价好坏；交叉组合父代配置，变异修改某个参数。为控制成本，可以先短周期训练筛选，再对优胜配置完整训练。
+
+**2. 选择输入特征**
+
+假设有 6 个特征，编码 `[1, 0, 1, 0, 1, 0]` 表示保留第 1、3、5 个特征。适应度可以同时考虑预测效果和特征数量：
+
+$$F(\mathbf{m})=\operatorname{Acc}_{val}(\mathbf{m})-\lambda\frac{\|\mathbf{m}\|_0}{d}$$
+
+其中 $\mathbf{m}$ 是特征掩码，$d$ 是总特征数，$\|\mathbf{m}\|_0$ 是选中特征数，$\lambda$ 控制数量惩罚。适用于表格分类、传感器特征筛选等场景，寻找特征较少、效果较好的组合。
+
+**3. 搜索网络结构或剪枝方案**
+
+用各层保留的通道数编码模型，如 `[32, 64, 128]`。在满足设备延迟或显存限制的方案中，寻找验证集精度较高的配置。评估需实际构建模型，并按统一预算训练或微调；**通道数减少不一定带来同比例加速，应测量目标设备延迟。**
+
+**4. 搜索数据增强策略**
+
+一个个体可以表示 `[旋转角度, 亮度扰动强度, 随机擦除概率] = [10°, 0.2, 0.1]`，根据训练后的验证集表现搜索增强组合。应先按任务限制合理范围，例如字符识别和道路场景对旋转的容忍度不同。
+
+### 基本代码示例
+
+目标：寻找长度为 8 的二进制串，让其中的 **1 尽可能多**。用 `sum()` 作为适应度，最优解为 `[1, 1, 1, 1, 1, 1, 1, 1]`，得分为 8。以下仅使用 Python 标准库：
+
+```python
+import random
+
+random.seed(42)
+
+N_BITS = 8
+POP_SIZE = 30
+GENERATIONS = 50
+MUTATION_RATE = 1 / N_BITS  # 每个基因的变异概率
+
+
+def fitness(individual):
+    return sum(individual)
+
+
+def select(population):
+    # 锦标赛选择：随机抽 3 个，选出其中最好的
+    return max(random.sample(population, 3), key=fitness)
+
+
+# 1. 初始化种群
+population = [
+    [random.randint(0, 1) for _ in range(N_BITS)]
+    for _ in range(POP_SIZE)
+]
+
+for generation in range(GENERATIONS):
+    best = max(population, key=fitness)
+    print(f"第 {generation} 代：{best}，得分 {fitness(best)}")
+
+    if fitness(best) == N_BITS:
+        break
+
+    # 2. 精英保留：直接保留当前最好的个体
+    next_population = [best.copy()]
+
+    while len(next_population) < POP_SIZE:
+        # 3. 选择两个父代
+        parent_a = select(population)
+        parent_b = select(population)
+
+        # 4. 单点交叉：拼接两个父代的部分基因
+        cut = random.randint(1, N_BITS - 1)
+        child = parent_a[:cut] + parent_b[cut:]
+
+        # 5. 变异：每一位都有一定概率翻转
+        child = [
+            1 - bit if random.random() < MUTATION_RATE else bit
+            for bit in child
+        ]
+        next_population.append(child)
+
+    population = next_population
+
+best = max(population, key=fitness)
+print("最终结果：", best, "得分：", fitness(best))
+```
+
+固定上述随机种子的一次运行在第 2 代（从第 0 代计数）找到得分为 8 的最优解。示例中每个子代都执行交叉，变异概率按每个基因计算；其他问题不保证在指定代数内找到最优解。
+
+迁移到实际任务时，主要修改**个体编码**和**适应度函数**，并让交叉、变异匹配编码，例如学习率变异后应保持在合法范围内。
+
+### 使用要点
+
+GA 的关键是**候选解怎么编码、效果怎么评价**。模型训练昂贵时，先与相同预算的随机搜索比较；搜索使用验证集，测试集留到最终评估。对最终候选方案用多个随机种子复验，降低训练随机性的影响。
+
+参考：[遗传算法介绍](https://www.mathworks.com/help/gads/what-is-the-genetic-algorithm.html)、[选择、交叉与变异流程](https://www.mathworks.com/help/gads/how-the-genetic-algorithm-works.html)。
 
 <span id="dl-review"></span>
 
