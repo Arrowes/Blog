@@ -76,6 +76,29 @@ graph LR
 修正线性单元（Rectified Linear Unit）$$ReLU(x) = max(x, 0)$$  $$LeakyReLU=max(αx,x)$$ |ReLU 对正输入的导数为 1，对负输入为 0；长期处于负区间可能出现 dead ReLU。LeakyReLU 在负区间保留斜率 α，若 α 可学习则为 PReLU。具体网络也可能使用 GELU、SiLU 等激活|    <img src="https://zh.d2l.ai/_images/output_mlp_76f463_21_0.svg"  />
 指数线性单元 (Exponential Linear Units) <img src="https://raw.githubusercontent.com/Arrowes/Blog/main/images/DL_ELU.png"/>|   负半轴采用指数形式并趋向负饱和值；与 ReLU 的差别主要在负值输出和梯度，训练效果与速度需要结合任务验证 |<img src="https://imgconvert.csdnimg.cn/aHR0cHM6Ly9waWMyLnpoaW1nLmNvbS84MC92Mi02MDRiZTExNGZhMDQ3OGYzYTEwNTk5MjNmZDEwMjJkMV9oZC5wbmc?x-oss-process=image/format,png"  />
 
+### Softsign 激活函数
+
+Softsign 将输入逐元素压缩到 $(-1,1)$，公式和导数为：
+
+$$f(x)=\frac{x}{1+\lvert x\rvert},\qquad f'(x)=\frac{1}{(1+\lvert x\rvert)^2}$$
+
+- **关于原点对称**：保留正负输出，函数在 0 处也可导，且 $f'(0)=1$。
+- **与 tanh 相比**：两者输出范围相同；Softsign 在大输入下以代数速度趋近饱和，tanh 以指数速度趋近饱和。Softsign 的尾部梯度衰减更慢，但仍可能出现梯度消失。
+- **与 ReLU 相比**：负半轴保留非零梯度，但正半轴也会饱和，不能视为 ReLU 的直接升级。
+- **应用**：可用于需要正负有界输出的回归头，例如将归一化控制量限制在 $(-1,1)$；是否优于 tanh 应通过实验判断。它不能保证输出恰好达到边界，也不适合作为类别概率直接解释。
+
+PyTorch 提供 `nn.Softsign()` 和 `torch.nn.functional.softsign()`，无需自行实现：
+
+```python
+import torch
+
+x = torch.tensor([-2.0, -1.0, 0.0, 1.0, 2.0])
+y = torch.nn.Softsign()(x)
+print(y)  # tensor([-0.6667, -0.5000, 0.0000, 0.5000, 0.6667])
+```
+
+参考：[PyTorch Softsign 文档](https://docs.pytorch.org/docs/stable/generated/torch.nn.Softsign.html)。
+
 ## 感受野(Receptive field)
 感受野是指在卷积神经网络中，输出特征图上的一个像素点对应于输入图像上的感受区域大小。感受野的大小可以用来衡量网络在某一层上能够“看到”输入图像的范围，从而影响网络对局部和全局信息的感知能力。
 <img src="https://pic1.zhimg.com/80/v2-93a99cd695aeb1b8edf0c4b4eac8b7a9_1440w.webp?source=1940ef5c"  />
