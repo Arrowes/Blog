@@ -1492,7 +1492,7 @@ Word2Vec 的 Skip-gram 根据中心词预测上下文，CBOW 根据上下文预�
 Seq2Seq 使用编码器读取输入，再由解码器自回归生成输出：
 
 $$
-P(y\mid x)=\prod_{t=1}^{T_y}P\left(y_t\mid y_{<t},x\right)
+P(y\mid x)=\prod_{t=1}^{T_y}P\left(y_t\mid y_{\lt t},x\right)
 $$
 
 训练时常把真实的上一个词作为解码器输入（teacher forcing）；推理时只能使用模型自己生成的词，这种差异可能造成误差累积。
@@ -1531,7 +1531,7 @@ flowchart LR
 Transformer 去掉循环状态，直接用 Self-Attention 建模任意位置之间的关系：
 
 $$
-\operatorname{Attention}(Q,K,V)=operatorname{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V
+\operatorname{Attention}(Q,K,V)=\operatorname{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V
 $$
 
 它能并行处理序列，并缩短远距离位置之间的信息路径；代价是标准注意力的时间和显存通常随序列长度平方增长。由于网络本身没有顺序递归，还需要位置编码表示次序。
