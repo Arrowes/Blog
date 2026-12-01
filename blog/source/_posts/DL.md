@@ -1,7 +1,7 @@
 ---
 title: DL：深度学习相关概念
 date: 2022-12-28 20:22:05
-updated: 2026-12-01
+updated: 2026-12-02
 mathjax: true
 tags:
 - 深度学习
@@ -19,7 +19,7 @@ tags:
 | 2 | [训练与优化](#dl-training) | 梯度如何产生和更新？batch size 与学习率如何配合？ |
 | 3 | [损失函数](#dl-losses) | 回归、分类和几何任务如何选损失？API 应输入 logits 还是概率？ |
 | 4 | [注意力机制](#dl-attention) | 空间、通道、软注意力和硬注意力如何区分？ |
-| 5 | [典型网络架构](#dl-architectures) | EfficientNet、Transformer、DETR、FCN 如何组织特征？ |
+| 5 | [典型网络架构](#dl-architectures) | EfficientNet、Transformer、DETR、FCN 与 YOLO 如何组织特征？ |
 | 6 | [检测后处理](#dl-postprocessing) | NMS 按什么规则去重？工程变体有哪些适用条件？ |
 | 7 | [评估与资源开销](#dl-metrics) | AP、ROC-AUC、FLOPs、参数量和显存分别衡量什么？ |
 | 8 | [并行训练与联邦学习](#dl-distributed) | 多设备之间同步梯度还是参数？ |
@@ -585,6 +585,7 @@ $$
 | GIoU Loss    | 引入最小闭包区域作为惩罚项，解决无交集的问题     | 较大偏移框，对空区域更敏感      |
 | DIoU Loss    | 加入中心点距离作为惩罚，提高定位精度             | 对目标位置要求高的检测任务      |
 | CIoU Loss    | 综合考虑中心点距离、重叠率、纵横比               | 高精度框回归，如人脸检测等      |
+| EIoU Loss    | 在重叠与中心距离之外，分别约束宽差和高差 | 需要显式约束边长的轴对齐框回归 |
 | SIoU Loss    | 引入角度、方向对齐等几何信息，优化收敛速度       | 需要结合数据验证的框回归实验    |
 
 - **IoU**：
@@ -613,6 +614,21 @@ $$GIOU = IoU - \frac{|C| - |A \cup B|}{|C|}$$
 
 - **CIoU Loss**：
   在 DIoU 基础上增加形状约束项，约束纵横比一致性；这里不包含旋转框朝向角度。
+
+<span id="dl-eiou"></span>
+
+### EIoU Loss
+
+EIoU（Efficient IoU）用于轴对齐框回归，在 $1-\mathrm{IoU}$ 上加入中心距离、宽度差和高度差。设 $b,b^{gt}$ 是两个框的中心，$w,h$ 和 $w^{gt},h^{gt}$ 是它们的宽高，$c_w,c_h$ 是**同时包住两个框的最小外接矩形**的宽高，$c^2=c_w^2+c_h^2$。
+
+$$
+L_{\mathrm{EIoU}}=1-\mathrm{IoU}
++\frac{\lVert b-b^{gt}\rVert_2^2}{c^2}
++\frac{(w-w^{gt})^2}{c_w^2}
++\frac{(h-h^{gt})^2}{c_h^2}
+$$
+
+例如，两个同心框的尺寸分别为 $20\times10$ 和 $40\times20$。此时中心距离为零，纵横比同为 2，因此 CIoU 的纵横比惩罚项为零。EIoU 的宽、高惩罚各为 $0.25$，给出了把两条边分别调到目标尺寸的信号。FEY-YOLOv7 将它用于框回归。原文还提出了对 EIoU 加权的 Focal-EIoU。参考 [EIoU 原论文](https://arxiv.org/abs/2101.08158)。
 
 ### PIoU Loss (Pixels-IoU Loss)
 是在 ECCV 2020 中提出的一种专门用于旋转/定向目标检测（OBB, Oriented Object Detection）的损失函数。
@@ -669,9 +685,17 @@ SENet 发表于 **CVPR 2018**，2017 是其预印本与 ILSVRC 参赛年份。�
 
 ### 通道和空间注意力机制
 
-CBAM 依次计算通道注意力和空间注意力，将权重施加到输入特征。参考 [CBAM 原论文](https://arxiv.org/abs/1807.06521)。其他相关模块包括 BAM、scSE、Triplet Attention、Coordinate Attention、DANet、RGA、Residual Attention、SimAM、Strip Pooling、SCNet，作用维度与计算方式需要分别核对，不能统一视为同一种“3D attention”。
+CBAM 依次计算通道注意力和空间注意力，将权重施加到输入特征。参考 [CBAM 原论文](https://arxiv.org/abs/1807.06521)。其他相关模块包括 BAM、scSE、Triplet Attention、DANet、RGA、Residual Attention、SimAM、Strip Pooling、SCNet，作用维度与计算方式需要分别核对，不能统一视为同一种“3D attention”。
 
 ![图 7](https://raw.githubusercontent.com/Arrowes/Blog/main/images/DL7.png)
+
+<span id="dl-gam-ca"></span>
+
+#### GAM 与坐标注意力（CA）
+
+**GAM（Global Attention Mechanism）**沿用先通道、再空间的顺序。输入特征为 $C\times H\times W$，通道分支重排张量，通过两层 MLP 计算通道权重并保留空间索引。加权后的特征进入空间分支，经两个卷积生成空间权重，再与特征逐元素相乘。CEAM-YOLOv7 用它增强通道和空间的交互，插入模块后的延迟与显存开销需要实测。参考 [GAM 原论文](https://arxiv.org/abs/2112.05561)。
+
+**CA（Coordinate Attention）**沿两个方向分别做一维平均池化。沿宽度聚合得到 $C\times H\times 1$，保留行坐标。沿高度聚合得到 $C\times 1\times W$，保留列坐标。两路描述拼接后共享变换，再拆成两个分支，经各自的变换和 sigmoid 生成方向权重。输出特征满足 $Y_c(h,w)=X_c(h,w)\,g_c^h(h)\,g_c^w(w)$。FEY-YOLOv7 将它用于眼睛、嘴巴等面部小目标的特征提取。参考 [CA 原论文](https://openaccess.thecvf.com/content/CVPR2021/papers/Hou_Coordinate_Attention_for_Efficient_Mobile_Network_Design_CVPR_2021_paper.pdf)、[FEY-YOLOv7 论文](https://www.jstage.jst.go.jp/article/transinf/E106.D/11/E106.D_2023EDP7093/_article)。
 
 Q/K/V、自注意力与交叉注意力的计算统一放在后面的 [Transformer](#Transformer) 一节。
 
@@ -1062,7 +1086,25 @@ Transformer 的位置与 mask 说明参考 [Attention Is All You Need](https://a
 参考：[FCN 原论文](https://openaccess.thecvf.com/content_cvpr_2015/html/Long_Fully_Convolutional_Networks_2015_CVPR_paper.html)。
 
 
-<span id="dl-postprocessing"></span>
+<span id="dl-yolo"></span>
+
+## 单阶段、两阶段与 YOLO 检测流程
+
+**两阶段检测**以 Faster R-CNN 为例，先由 RPN 在共享特征图上生成候选区域，再提取候选区域的特征进行分类和边框精修。**单阶段密集检测**以 YOLO 为例，检测头直接在各层特征图上预测边界框和类别。是否使用锚框是另一个设计维度，经典 YOLOv3、YOLOv7 使用锚框，FCOS 则在特征图位置上做无锚框预测。参考 [Faster R-CNN 原论文](https://arxiv.org/abs/1506.01497)、[YOLOv3 技术报告](https://arxiv.org/abs/1804.02767)。
+
+### 经典锚框式 YOLO 的训练与推理
+
+1. **提取特征与预测**。图像经过缩放与预处理，backbone 提取多层特征，neck 融合特征，head 在每个网格位置为 $A$ 个锚框分别预测四个框参数、一个 objectness 和 $K$ 个类别分数。单层可以整理为 $H\times W\times A\times(5+K)$。
+2. **正负样本分配与损失**。训练时按对应版本的规则匹配真实框。框回归损失监督匹配框的位置和尺寸，分类损失监督匹配框的类别，objectness 损失用于区分有目标和背景的候选。以 YOLOv7 作者实现为例，框回归使用 CIoU，objectness 和分类使用 BCE 类损失。参考 [YOLOv7 训练损失实现](https://github.com/WongKinYiu/yolov7/blob/main/utils/loss.py)。
+3. **解码与后处理**。以 YOLOv3 为例，如果网格索引为 $(c_x,c_y)$，步幅为 $s$，锚框宽高 $(p_w,p_h)$ 使用输入像素单位，则中心为 $((\sigma(t_x)+c_x)s,(\sigma(t_y)+c_y)s)$，宽高为 $(p_w e^{t_w},p_h e^{t_h})$。典型推理流程将 objectness 与类别分数相乘，再做置信度筛选和 NMS，最后将坐标映射回原图。YOLOv7 常见检测头的解码公式采用不同的 sigmoid 参数化，部署时要核对模型代码及输入输出约定。参考 [YOLOv3 技术报告](https://arxiv.org/abs/1804.02767)、[YOLOv7 检测头实现](https://github.com/WongKinYiu/yolov7/blob/main/models/yolo.py)。
+
+<span id="dl-small-objects"></span>
+
+### 多尺度特征与小目标检测
+
+同一个 $16\times16$ 像素目标，在 stride 32 的特征图上只跨约半个网格间距，在 stride 8 上约跨两个，在 stride 4 上约跨四个。高分辨率层有更密的采样，浅层保留更多细节，深层提供更强的语义。FPN 用自顶向下上采样和横向连接，将深层语义传到高分辨率层，再在多个尺度分别预测。融合适用于 Faster R-CNN、YOLO 和 FCOS 等不同检测器。参考 [FPN 原论文](https://openaccess.thecvf.com/content_cvpr_2017/html/Lin_Feature_Pyramid_Networks_CVPR_2017_paper.html)。
+
+FEY-YOLOv7 为眼睛、嘴巴等目标增设了一个高分辨率检测头。高分辨率层的步幅减半时，同尺寸输入下网格数约变成四倍。若每格锚框数相同，该层产生的候选框也约变成四倍。改模型时可在同一数据和输入尺寸下比较小目标 AP、各类别召回、端到端延迟和峰值内存。参考 [FEY-YOLOv7 论文](https://www.jstage.jst.go.jp/article/transinf/E106.D/11/E106.D_2023EDP7093/_article)、[YOLOv7 原论文](https://openaccess.thecvf.com/content/CVPR2023/html/Wang_YOLOv7_Trainable_Bag-of-Freebies_Sets_New_State-of-the-Art_for_Real-Time_Object_Detectors_CVPR_2023_paper.html)。
 
 ## Anchor-free 算法
 Anchor-free 算法不依赖预定义的 anchor 框，而是直接在特征图上预测目标的中心点、边界框或关键点。常见的 anchor-free 方法包括：
@@ -1183,6 +1225,8 @@ FCOS 的解决方式是强依赖 FPN（Feature Pyramid Network）：
 4. 彻底解决 Anchor 跨尺度分配难题
    - 传统方法中，小目标和大目标往往被强制分配到不同层级特征图。
    - FCOS 采用距离回归来决定尺度分配，网络会根据 $max(l, t, r, b)$ 的大小自动选择更合适的特征层，分配更平滑、更合理。
+
+<span id="dl-postprocessing"></span>
 
 # 检测后处理
 
@@ -1580,6 +1624,10 @@ GA 的关键是**候选解怎么编码、效果怎么评价**。模型训练昂�
 | 两个框不相交时 IoU 和 1−IoU 分别是多少？ | 0 与 1；GIoU 增加几何约束 | [损失](#dl-losses) |
 | Self/Cross/Deformable Attention 如何区别？ | 信息来源与采样方式是不同维度；Deformable 权重不一定由全局 QK 点积生成 | [网络架构](#dl-architectures) |
 | DETR 的匹配代价与训练损失一样吗？ | 原始匹配使用负类别概率、L1、负 GIoU；训练分类项使用交叉熵 | [匹配](#dl-matching) |
+| 经典锚框式 YOLO 每个锚框预测什么？ | 4 个框参数、1 个 objectness 和 K 个类别分数，解码依赖网格、步幅及锚框尺寸 | [YOLO](#dl-yolo) |
+| 小目标为什么常用高分辨率特征层？ | 步幅小、采样密，融合深层语义后有助于定位，也会增加候选与计算量 | [小目标检测](#dl-small-objects) |
+| GAM 与 CA 如何利用空间信息？ | GAM 重排特征并依次做通道和空间加权，CA 沿高宽分别聚合以保留坐标 | [GAM 与 CA](#dl-gam-ca) |
+| 同纵横比、不同尺寸的框，EIoU 会额外惩罚什么？ | 分别惩罚宽差和高差，CIoU 的纵横比惩罚项此时为零 | [EIoU](#dl-eiou) |
 | AP、ROC-AUC 和置信度阈值如何区分？ | PR 表现、ROC 面积、单个工作点；AP 必须注明评估协议 | [评估](#dl-metrics) |
 | 参数更少、FLOPs 更低是否一定更快？ | 不一定；需看激活、访存、后端算子与实测延迟 | [资源开销](#dl-resources) |
 | DDP 与 FedAvg 主要同步什么？ | DDP 通常每步同步梯度；FedAvg 在本地多步训练后聚合模型更新 | [并行与联邦](#dl-distributed) |
