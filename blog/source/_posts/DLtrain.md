@@ -975,6 +975,61 @@ def forward_train(...):
 ---
 
 # YOLO
+
+<span id="yolo-versions"></span>
+
+## YOLO 版本速查
+
+YOLO 是由多个团队持续发展的实时检测模型家族。下面按公开版本梳理结构、训练和推理的代表性改进。版本号用来定位论文或实现，选用时还要核对仓库、模型配置及权重版本。经典 YOLO 的张量布局、样本分配和解码流程见 [DL 笔记](/DL/#dl-yolo)。
+
+### 经典版本与工程分支
+
+| 版本 | 主要 trick | 概述 | 原始资料 |
+| --- | --- | --- | --- |
+| YOLOv1 | 网格预测；单网络直接回归框与类别；平方误差训练。 | 将整张图的目标检测合并到一次前向，奠定单阶段 YOLO 的基本形式。 | [论文](https://arxiv.org/abs/1506.02640) · [Darknet](https://pjreddie.com/darknet/yolov1/) |
+| YOLOv2 | BatchNorm；锚框尺寸聚类；约束中心偏移；多尺度训练。 | 用数据聚类确定锚框尺寸，并让同一模型适应多种输入分辨率。YOLO9000 在相关架构上做检测与分类联合训练。 | [论文](https://arxiv.org/abs/1612.08242) · [Darknet](https://pjreddie.com/darknet/yolo/) |
+| YOLOv3 | Darknet-53 残差骨干；三个尺度预测；独立 sigmoid 分类。 | 通过多尺度特征预测不同大小的目标，是理解经典锚框式检测头和解码的好例子。 | [报告](https://arxiv.org/abs/1804.02767) · [Darknet](https://pjreddie.com/darknet/yolo/) |
+| YOLOv4 | CSPDarknet53；SPP + PAN；Mosaic；CIoU。 | 系统组合骨干、特征融合、数据增强与回归损失，在常规 GPU 上平衡精度和速度。 | [论文](https://arxiv.org/abs/2004.10934) · [作者仓库](https://github.com/AlexeyAB/darknet) |
+| YOLOv5（经典锚框版） | C3、PAN 式融合；Mosaic、AutoAnchor；从 v6.0 起用 SPPF 替代 SPP，以卷积替代 Focus。 | Ultralytics 的独立 PyTorch 仓库整合了自定义数据训练、推理和导出。旧教程中的模型结构和参数名以对应 tag 为准。 | [仓库](https://github.com/ultralytics/yolov5) · [v6.0 发布记录](https://github.com/ultralytics/yolov5/releases/tag/v6.0) |
+| YOLOX（独立分支） | Anchor-free；分类与回归解耦头；SimOTA 动态分配；Mosaic、MixUp。 | 旷视从 YOLOv3 等基线出发探索无锚框路线，也是原版 ByteTrack 的检测器来源。 | [论文](https://arxiv.org/abs/2107.08430) · [仓库](https://github.com/Megvii-BaseDetection/YOLOX) · [ByteTrack](https://github.com/FoundationVision/ByteTrack) |
+| YOLOv6 | EfficientRep / Rep-PAN；结构重参数化；解耦检测头。v3.0 增加双向连接与锚框辅助训练。 | 美团将网络、训练和部署一起优化。部分训练结构可折叠为更简单的推理结构，v3.0 的锚框辅助分支用于训练。 | [原论文](https://arxiv.org/abs/2209.02976) · [v3.0 论文](https://arxiv.org/abs/2301.05586) · [仓库](https://github.com/meituan/YOLOv6) |
+| YOLOv7 | E-ELAN；模型复合缩放；计划式重参数化；辅助头和由主头引导的标签分配。 | 将特征聚合与训练技巧结合，辅助头在训练时提供监督。这是本文章节中两个驾驶员监控项目的基线。 | [论文](https://arxiv.org/abs/2207.02696) · [仓库](https://github.com/WongKinYiu/yolov7) |
+| YOLOv8 | C2f；无锚框解耦头；Task-Aligned 样本分配；CIoU + DFL 框回归。 | Ultralytics 在统一工具链中提供检测、分割、姿态等任务。检测头基于特征图位置预测框，默认检测流程仍使用 NMS。 | [模型文档](https://docs.ultralytics.com/models/yolov8/) · [架构说明](https://docs.ultralytics.com/guides/yolo-architecture/) · [仓库](https://github.com/ultralytics/ultralytics) |
+
+### 后续研究与已发布版本
+
+| 版本 | 主要 trick | 概述 | 原始资料 |
+| --- | --- | --- | --- |
+| YOLOv9 | PGI（可编程梯度信息）；可逆辅助分支；GELAN（广义高效层聚合网络）。 | 研究重点是改进梯度信息与特征聚合，辅助分支服务于训练。 | [论文](https://arxiv.org/abs/2402.13616) · [仓库](https://github.com/WongKinYiu/yolov9) |
+| YOLOv10 | 一致双重分配；一对多与一对一训练分支；轻量分类头与解耦下采样。 | 清华团队用一对多分支提供更多训练监督，用一对一分支输出推理结果，实现免 NMS 检测。 | [论文](https://arxiv.org/abs/2405.14458) · [仓库](https://github.com/THU-MIG/yolov10) |
+| YOLO11 | C3k2；C2PSA；分类分支使用深度可分离卷积。 | Ultralytics 在 YOLOv8 的无锚框路线基础上改进特征提取和分类头，适合延续现有 Ultralytics 多任务工作流。 | [模型文档](https://docs.ultralytics.com/models/yolo11/) · [架构说明](https://docs.ultralytics.com/guides/yolo-architecture/) |
+| YOLOv12 | Area Attention；带残差的 R-ELAN；用 FlashAttention 等实现优化降低注意力开销。 | 社区研究版本，以区域注意力建模上下文，适合对比注意力结构带来的精度、显存和延迟变化。 | [论文](https://arxiv.org/abs/2502.12524) · [仓库](https://github.com/sunsmarterjie/yolov12) |
+| YOLOv13 | HyperACE（自适应超图关联）；FullPAD（全流程特征聚合与分发）。 | 社区研究版本，用超图建模多位置之间的高阶关联，作者已公开训练代码和权重。 | [论文](https://arxiv.org/abs/2506.17733) · [仓库](https://github.com/iMoonLab/yolov13) |
+| YOLO26 | 可选的一对一免 NMS 推理；去除 DFL、直接回归框；ProgLoss、STAL 小目标分配；MuSGD。 | Ultralytics 目前最新已发布版本。检测头与导出图更简洁，可作为新项目测试端侧推理和端到端导出的候选。 | [模型文档](https://docs.ultralytics.com/models/yolo26/) · [训练配方](https://docs.ultralytics.com/guides/yolo26-training-recipe/) |
+
+截至 2026-12-18，Ultralytics 将 YOLO27 列为预告，权重、代码与包支持尚未开放。社区曾以 YOLOv14 为名发布一篇研究跨成像域检测的预印本，arXiv 已标注撤回。发布状态可回查 [Ultralytics 模型总览](https://docs.ultralytics.com/models/) · [YOLO27 预告](https://docs.ultralytics.com/models/yolo27/) · [YOLOv14 档案](https://arxiv.org/abs/2608.04720)。
+
+### 各版本之间的联系
+
+- **锚框与无锚框。** v2、v3 和经典 v5 使用预设宽高的锚框。YOLOX、v8 与 YOLO11 代表无锚框路线，仍可在特征图网格位置预测边框。Ultralytics 的 YOLOv5u 是无锚框变体，读配置和迁移权重时要与独立仓库的经典 v5 区分。[YOLOX 论文](https://arxiv.org/abs/2107.08430) · [YOLOv5u 文档](https://docs.ultralytics.com/models/yolov5/)
+- **架构与训练技巧各有沿用。** v4 与 v7 的作者有重合，v7 和 v9 延续了层聚合思路，v9 进一步引入 GELAN 与 PGI。Ultralytics 的 v8、11、26 属于同一工具链，配置和权重仍需要按模型匹配。YOLOv12、v13 则分别探索区域注意力与超图特征融合。[YOLOv7](https://arxiv.org/abs/2207.02696) · [YOLOv9](https://arxiv.org/abs/2402.13616) · [Ultralytics 架构说明](https://docs.ultralytics.com/guides/yolo-architecture/)
+- **无锚框与免 NMS 是两个维度。** 无锚框描述边框如何参数化。免 NMS 描述推理怎样产出最终检测结果。标准 v8 检测头使用无锚框预测和 NMS，v10 与 YOLO26 的一对一推理路径可免去 NMS。[YOLOv10 论文](https://arxiv.org/abs/2405.14458) · [YOLO26 文档](https://docs.ultralytics.com/models/yolo26/)
+
+### 实际使用与选型
+
+公开资料可以确认各版本的教程、代码、权重和部署入口。下面按用途写选型，行业整体用量没有统一统计口径。
+
+| 场景 | 常用入口与选择依据 |
+| --- | --- |
+| 串联经典检测原理 | 用 v1–v3 理解单阶段检测、锚框与多尺度预测，再用 v4 理解如何组合网络、增强和损失。 |
+| 按旧教程复现或维护旧项目 | 优先沿用项目锁定的模型和 tag。经典 YOLOv5 有完整的训练与导出脚本，YOLOv8 项目可沿用已有权重和训练配置来保持结果可比。 |
+| 改检测头、注意力或损失 | 若已有 CEAM / FEY 基线，继续用 v7 做消融，固定数据、输入尺寸和训练配方。关注小目标时，单独比较小目标 AP、各类召回和延迟。 |
+| 多目标跟踪 | 复现原版 ByteTrack 时从 YOLOX 入手。已有 Ultralytics 工程可用相同视频评估检测器更换对跟踪指标和延迟的影响。 |
+| 新建 Ultralytics 工程或做端侧部署 | 将 YOLO26 列为候选，已有 YOLO11 工程可保留作基线。对照目标设备的导出支持，实测预处理、模型推理和后处理合计延迟、峰值内存与任务指标。YOLOv6 可作为重参数化与量化方案的参考。 |
+| 做算法研究和复现对比 | 看梯度与聚合选 v9，看免 NMS 设计选 v10，看区域注意力或超图融合选 v12 / v13。分别以各作者的代码、训练配方和评测口径为基准。 |
+
+[Ultralytics 模型选型表](https://docs.ultralytics.com/models/) · [ByteTrack 原仓库](https://github.com/FoundationVision/ByteTrack) · [YOLOv6 原仓库](https://github.com/meituan/YOLOv6)
+
 ## YOLO环境配置
 详细使用见 [Anaconda，Pycharm，Jupyter，Pytorch](https://wangyujie.space/Pytorch/)
 
@@ -1027,18 +1082,14 @@ vscode导入conda：当在VScode中打开某py文件时，左下角会出现Pyth
 
 ## YOLO资料与代码
 
-| Model   |Paper  | Code|
-|---------|-------|-------|
-| YOLOv1  | [You Only Look Once:Unified, Real-Time Object Detection](https://arxiv.org/pdf/1506.02640.pdf)        | [Code](https://pjreddie.com/darknet/yolov1/)        |
-| YOLOv2  | [YOLO9000:Better, Faster, Stronger](https://arxiv.org/pdf/1612.08242.pdf) | [Code](https://pjreddie.com/darknet/yolo/)|
-| YOLOv3  | [YOLOv3: An Incremental Improvement](https://arxiv.org/pdf/1804.02767.pdf)| [Code](https://github.com/ultralytics/yolov3)|
-| YOLOv4  | [YOLOv4: Optimal Speed and Accuracy of Object Detection](https://arxiv.org/pdf/2004.10934.pdf)| [Code](https://github.com/Tianxiaomo/pytorch-YOLOv4)|
-| YOLOv5  | /|      [Code](https://github.com/ultralytics/yolov5)|
-| YOLOv6  | [YOLOv6: A Single-Stage Object Detection Framework for Industrial Applications](https://arxiv.org/pdf/2209.02976.pdf)|              [Code](https://github.com/meituan/YOLOv6)|
-| YOLOv7  | [YOLOv7: Trainable bag-of-freebies sets new state-of-the-art for real-time object detectors](https://arxiv.org/abs/2207.02696)|   [Code](https://github.com/WongKinYiu/yolov7)|
-| YOLOv8  | /|     [Code](https://github.com/ultralytics/ultralytics)  |
-|CEAM-YOLOv7| [CEAM-YOLOv7:Improved YOLOv7 Based on Channel Expansion Attention Mechanism for Driver behavior detection](https://ieeexplore.ieee.org/document/9980374/metrics) |       [Code](https://github.com/Arrowes/CEAM-YOLOv7)
-|FEY-YOLOv7| [A Driver Fatigue Detection Algorithm Based on Dynamic Tracking of Small Facial Targets Using YOLOv7](https://www.jstage.jst.go.jp/article/transinf/E106.D/11/E106.D_2023EDP7093/_article) | [Code](https://github.com/Arrowes/FEY-YOLOv7)
+### 我的 YOLOv7 项目
+
+| 项目 | 任务与改动 | 资料 |
+| --- | --- | --- |
+| CEAM-YOLOv7 | 面向驾驶员分心行为检测，使用 GAM 加强通道与空间信息交互。 | [论文](https://ieeexplore.ieee.org/document/9980374) · [代码](https://github.com/Arrowes/CEAM-YOLOv7) |
+| FEY-YOLOv7 | 面向驾驶员疲劳识别，加入坐标注意力和高分辨率检测头，强化眼睛、嘴巴等小目标检测，并用 EIoU 做框回归。 | [论文](https://www.jstage.jst.go.jp/article/transinf/E106.D/11/E106.D_2023EDP7093/_article) · [代码](https://github.com/Arrowes/FEY-YOLOv7) |
+
+### 学习资料
 
 YOLOv1 - v5历程：[从yolov1至yolov5的进阶之路](https://blog.csdn.net/wjinjie/article/details/107509243)
 YOLOv3论文精读视频：[同济子豪兄YOLOV3目标检测](https://www.bilibili.com/video/BV1Vg411V7bJ/?)

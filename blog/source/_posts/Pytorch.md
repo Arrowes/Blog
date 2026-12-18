@@ -201,9 +201,11 @@ pgrep -f train | xargs kill -9
 ps -ef | grep 'train' | grep -v 'grep' | awk '{print $2}' | xargs kill -9
 ```
 
-## DataLoader的num_works参数设置
-数据集较小时（小于2W）建议num_works不用管默认就行，因为用了反而比没用慢。
-当数据集较大时建议采用，num_works一般设置为（CPU线程数+-1）为最佳，可以用以下代码找出最佳num_works（注意windows用户如果要使用多核多线程必须把训练放在if __name__ == '__main__':下才不会报错）
+<span id="DataLoader的num-works参数设置"></span>
+
+## DataLoader 的 num_workers 调优
+
+先用 `num_workers=0` 建立基线，再用相同的 batch size 和增强配置比较少量候选值。合适的 worker 数取决于 I/O、解码和增强开销、CPU 资源与内存占用，可以用下面的脚本初筛，再按实际训练吞吐确认。Windows 脚本使用多进程加载时，把启动训练或遍历 DataLoader 的代码放在 `if __name__ == '__main__':` 下。
 
 ```py
 import time
@@ -360,11 +362,22 @@ pytorch下安装 ``pip install tensorboard (conda install tensorboard)``
   ```
 vscode中有tensorboard插件，能够直接在vscode中看到tensorboard的结果，通过快捷键 Ctrl+Shift+P，调出命令窗口，里面输入`python:launch tensorboard`，选择对应的文件夹即可
 
+### 数据流程：从 Dataset 到训练循环
+
+**Dataset → transform / pipeline → DataLoader → 训练循环**
+
+1. **Dataset** 负责读取单个样本及其标注。以常见的索引式 Dataset 为例，`__getitem__` 接收样本索引并返回处理后的样本。
+2. **Transform / pipeline** 负责单个样本的在线处理，如缩放、随机翻转、裁剪、转成张量、归一化和填充。PyTorch 中通常在 `__getitem__` 内调用 transform，MMDetection 则用配置中的 pipeline。检测任务的几何增强要同步更新边界框或掩码。
+3. **DataLoader** 按采样顺序取样本，用 `collate_fn` 拼成 batch，并可启用多进程加载、预取和页锁定内存。
+4. **训练循环** 从 DataLoader 取 batch，将输入和目标张量移到 GPU 或 NPU，再执行前向、反向和参数更新。
+
+MMDetection 2.x 的 pipeline 常用 `Normalize`、`Pad`、`DefaultFormatBundle` 和 `Collect`。3.x 由 `PackDetInputs` 完成打包，常规归一化和批次填充由 `model.data_preprocessor` 完成。[MMDetection 2.x → 3.x 配置迁移文档](https://mmdetection.readthedocs.io/zh-cn/3.x/migration/config_migration.html)
+
 ### Transform
 transforms.py图像处理工具箱
 1. 调用工具tool=transforms.XXX()	
 2. 使用 result=tool(input)
-如: Totensor>转向量; Normalize>归一化; Resize>缩放; Compose>组合; RandomCrop>随机裁剪
+常用操作包括 `ToTensor`（转为张量）、`Normalize`（归一化）、`Resize`（缩放）、`Compose`（组合）和 `RandomCrop`（随机裁剪）。
 
 ### ToTensor
 ```py
@@ -389,10 +402,27 @@ transform=dataset_transform, download=True)
 test_set = torchvision.datasets.CIFAR10(root="./dataset", train=False, #测试集
 transform=dataset_transform, download=True)
 ```
-### Dataloader
+<span id="Dataloader"></span>
+
+### DataLoader 参数速查
+
+| 参数 | 用途与注意点 |
+| --- | --- |
+| `batch_size` | 每批样本数，影响显存占用和吞吐。 |
+| `shuffle` / `sampler` | 索引式数据集可用 `shuffle=True` 打乱顺序，或用 `sampler` 自定义采样规则。传入 sampler 时不再同时启用 shuffle。 |
+| `num_workers` | 加载数据的子进程数。`0` 表示在主进程加载。可以用上面的调优示例比较不同设置。 |
+| `pin_memory` | 将支持的 CPU 张量放入页锁定内存，可加快到 CUDA GPU 的拷贝，常与 `tensor.to(device, non_blocking=True)` 配合。 |
+| `persistent_workers` | 跨 epoch 复用 worker，减少重启开销，需要 `num_workers > 0`。 |
+| `prefetch_factor` | 每个 worker 提前加载的 batch 数。启用多进程加载时可设置，调大可能增加主机内存开销。 |
+| `drop_last` | 是否丢弃最后一个不完整 batch。验证或测试通常设为 `False`，以覆盖全部样本。 |
+| `collate_fn` | 定义如何把样本拼成 batch。检测任务中每张图的框数量可能不同，可让图像和标注分别保留为列表，或按模型接口组织。 |
+
+[PyTorch torch.utils.data 文档](https://docs.pytorch.org/docs/stable/data.html)
+
+下面以测试集为例，保留样本顺序和最后一批：
 ```py
 from torch.utils.data import DataLoader
-test_loader = DataLoader(dataset=test_data, batch_size=64, shuffle=True, num_workers=0, drop_last=True)
+test_loader = DataLoader(dataset=test_data, batch_size=64, shuffle=False, num_workers=0, drop_last=False)
 ```
 例
 ```py

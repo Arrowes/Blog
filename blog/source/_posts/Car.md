@@ -208,6 +208,42 @@ $$
 + Y 轴: 指向车辆右侧 (与 ISO 相反)。
 + Z 轴: 指向上方 (与 ISO 相同)。
 
+<span id="camera-remap"></span>
+
+### 图像去畸变与重映射（cv2.remap）
+
+`cv2.remap` 按坐标查找表对原图做**反向采样**。在常用的绝对坐标模式下，对输出图像的每个像素 $(x,y)$，查表找到它在原图上的采样坐标：
+
+$$
+\operatorname{dst}(x,y)=\operatorname{src}\bigl(\mathrm{map}_x(x,y),\mathrm{map}_y(x,y)\bigr)
+$$
+
+| 参数 | 说明 |
+| --- | --- |
+| `src` | 原始图像或标签图。 |
+| `map1` / `map2` | 使用两张 `np.float32` 单通道映射表时，`map1[y, x]` 存原图的列坐标，`map2[y, x]` 存原图的行坐标。表的形状是目标图的 `(高, 宽)`。OpenCV 也支持双通道浮点表（此时 `map2=None`）和定点表。 |
+| `interpolation` | 源坐标有小数时，普通图像常用 `cv2.INTER_LINEAR` 做双线性插值。语义分割 mask 常用 `cv2.INTER_NEAREST` 保留离散类别 ID。 |
+| `borderMode` / `borderValue` | 定义越界采样的处理方式。默认 `cv2.BORDER_CONSTANT` 使用 `borderValue=0` 填充。处理 mask 时，填充值也可以设为任务约定的忽略标签。 |
+
+**相机去畸变。** 用普通相机的 `cv2.initUndistortRectifyMap` 或鱼眼模型的 `cv2.fisheye.initUndistortRectifyMap` 预先计算映射表。标定参数、校正方式和输入输出尺寸固定时，视频或数据集的每一帧都可以复用同一份表，省去逐帧计算映射坐标。
+
+```python
+# K、D 为原相机的内参和畸变系数，new_K 为校正后图像的内参。
+# output_size 按 (宽, 高) 传入。R=None 表示不额外旋转校正。
+map_x, map_y = cv2.initUndistortRectifyMap(
+    K, D, None, new_K, output_size, cv2.CV_32FC1
+)
+# 映射表只计算一次，以下采样操作对每帧执行。
+dst = cv2.remap(
+    src, map_x, map_y, cv2.INTER_LINEAR,
+    borderMode=cv2.BORDER_CONSTANT, borderValue=0,
+)
+```
+
+**自定义几何变换。** 可以为翻转、鱼眼转柱面或针孔视角，以及地面 [IPM / BEV](#IPM) 构造目标到源图的映射。以 IPM 为例，先把每个鸟瞰图像素对应到地面点，再用相机模型和外参把该点投影到原图，得到采样坐标。`remap` 负责按表取像素，投影关系由调用方计算。
+
+[OpenCV remap 文档](https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html) · [OpenCV 鱼眼模型文档](https://docs.opencv.org/4.x/db/d58/group__calib3d__fisheye.html)
+
 ### BEV 中相机内参、外参、增强矩阵的作用
 #### 相机内参
 定义了光线如何从 3D 相机空间投射到 2D 像平面上。在 LSS 中，它的核心作用是**反向投影**：将 2D 图像像素坐标 $(u, v)$ 在特定深度 $d$ 下，反推回相机坐标系下的 3D 点 $(x_c, y_c, z_c)$。在基于 LSS（Lift-Splat-Shoot）或 BEVDepth 的方法中，网络需要为 2D图像特征预测深度，并沿着相机光线投射到 3D 空间。内参决定了这束光线的发散方向和夹角。
@@ -569,6 +605,8 @@ half_grid.index_put_((mapper_matrices[cam_id][...],), x[cam_id], accumulate=True
 掉点怎么办：校准集覆盖不足、敏感层混合精度、QAT、检查前处理、检查输出反量化、逐层对齐。
 
 ## IPM
+用图像生成鸟瞰图时，可将目标像素到原图的查找表交给 [cv2.remap](#camera-remap) 执行采样。
+
 轻量车位检测是独立的 IPM/TOP View 链路, 速度快、部署成本低，适合 TDA4 这类低算力平台。
 
 IPM 的核心假设是地面近似平面，且相机外参稳定。一旦车辆经过坡道、减速带、路面起伏或悬架姿态变化，平面假设被破坏，投影到 TOP View 的车位线会产生偏移或形变。工程上可以从几方面缓解：
