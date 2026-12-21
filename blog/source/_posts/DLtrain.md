@@ -988,23 +988,143 @@ YOLO 是由多个团队持续发展的实时检测模型家族。下面按公开
 
 | 版本 | 主要特性 | 版本区别与应用 | 原始资料 |
 | --- | --- | --- | --- |
-| YOLOv1 | **整体检测。** 将输入图像划成网格，目标中心落在哪一格，就由该格负责。每格预测多个候选框及其置信度，但共享一组类别概率。原版用平方误差训练，对框的宽高取平方根后计算误差。 | 单个网络一次前向给出框和类别，确立了实时单阶段检测的基本形式。粗网格和每格共享类别限制了密集小目标的区分。 | [论文](https://arxiv.org/abs/1506.02640) · [Darknet](https://pjreddie.com/darknet/yolov1/) |
-| YOLOv2 | **锚框与多尺度训练。** 对真实框宽高做聚类，用基于 IoU 的距离选择锚框尺寸。框中心通过 sigmoid 约束在负责的网格附近。加入 BatchNorm、高分辨率分类预训练，并在训练期间切换输入分辨率。 | 相比 v1，v2 用锚框先验和相对偏移来回归框。多尺度训练是换输入尺寸，v3 的多尺度检测则是在一次前向里同时用多层特征预测。 | [论文](https://arxiv.org/abs/1612.08242) · [Darknet](https://pjreddie.com/darknet/yolo/) |
-| YOLOv3 | **三尺度预测。** 以残差结构 Darknet-53 为骨干，将深层特征上采样后与较浅层特征拼接，在三个分辨率上分别预测。检测头沿用锚框，分别输出框、objectness 和独立的 sigmoid 类别分数。 | v3 将预测扩展到三个尺度，同时利用高分辨率层的密集采样与低分辨率层的强语义。独立 sigmoid 也允许多个类别得分同时较高。 | [报告](https://arxiv.org/abs/1804.02767) · [Darknet](https://pjreddie.com/darknet/yolo/) |
-| YOLOv4 | **结构、增强和损失组合。** CSPDarknet53 的 CSP 结构拆分并融合特征路径，SPP 用多种池化尺度聚合上下文，PAN 加强不同分辨率之间的双向信息流。训练使用 Mosaic 拼图增强，框回归采用 CIoU。 | 沿用经典锚框式预测，重点是系统组合多个改动。Mosaic 改变训练输入，部署时不执行。SPP 和 PAN 位于网络中，会参与推理。 | [论文](https://arxiv.org/abs/2004.10934) · [作者仓库](https://github.com/AlexeyAB/darknet) |
-| YOLOv5（经典锚框版） | **训练配方与导出。** C3 采用分流再融合的结构，PAN 式 neck 融合多个尺度。Mosaic 增加训练图像组合，AutoAnchor 检查或重新拟合锚框。独立仓库从 v6.0 起用 SPPF 替代 SPP，并以步幅卷积替代 Focus，改善导出兼容性。 | 这里的 v6.0 是 YOLOv5 仓库的发布标签。经典 v5 仍用锚框与 objectness，工程价值是同一套 PyTorch 脚本可以训练、验证和导出。 | [仓库](https://github.com/ultralytics/yolov5) · [v6.0 发布记录](https://github.com/ultralytics/yolov5/releases/tag/v6.0) |
-| YOLOX（独立分支） | **无锚框、解耦头与 SimOTA。** 以特征点预测框，省去预设锚框形状。分类和回归用各自的卷积分支。SimOTA 根据分类和定位代价，从候选位置里为每个真实框动态挑选若干正样本。训练结合 Mosaic 与 MixUp。 | 无锚框改变框的表示，解耦头改变分支结构，SimOTA 改变训练时的正样本分配。原版 ByteTrack 用 YOLOX 提供检测框。 | [论文](https://arxiv.org/abs/2107.08430) · [仓库](https://github.com/Megvii-BaseDetection/YOLOX) · [ByteTrack](https://github.com/FoundationVision/ByteTrack) |
-| YOLOv6 | **部署友好的重参数化。** 小模型用 EfficientRep 和 Rep-PAN，在训练阶段使用多分支卷积，部署时将可融合的分支折叠成单路卷积。v3.0 增加双向连接 BiC，加强多尺度融合，并用锚框辅助分支和自蒸馏提供训练监督。 | 这是美团的工业检测分支。重参数化改变训练与部署时的表示形式。v3.0 的锚框辅助分支在推理时移除，主检测头仍按无锚框方式工作。 | [原论文](https://arxiv.org/abs/2209.02976) · [v3.0 论文](https://arxiv.org/abs/2301.05586) · [仓库](https://github.com/meituan/YOLOv6) |
-| YOLOv7 | **E-ELAN、缩放与辅助监督。** E-ELAN 改进层聚合与梯度路径。对含拼接层的结构协同调整深度和宽度。计划式重参数化按所在结构选择融合方式。辅助头增加训练监督，标签分配由主头预测引导，并区分较粗和较细的正样本集合。 | E-ELAN 是架构设计，辅助头属于训练策略，推理只保留主检测头。经典 YOLOv7 仍采用锚框式预测。 | [论文](https://arxiv.org/abs/2207.02696) · [仓库](https://github.com/WongKinYiu/yolov7) |
-| YOLOv8 | **C2f、无锚框解耦头与分布式框回归。** C2f 拼接不同深度的中间特征。检测头分别预测类别与框，从网格点预测框到四边的距离。Task-Aligned 分配结合分类分数与 IoU 选正样本。用 CIoU 与 DFL 训练框回归，DFL 将每条边的距离表示为离散分布。 | 和经典 v5 比，v8 从锚框偏移与独立 objectness 改为基于特征点的框预测及类别打分，训练分配也不同。标准检测推理仍用 NMS。 | [模型文档](https://docs.ultralytics.com/models/yolov8/) · [架构说明](https://docs.ultralytics.com/guides/yolo-architecture/) · [仓库](https://github.com/ultralytics/ultralytics) |
-| YOLOv9 | **PGI 与 GELAN。** PGI 通过训练时的辅助可逆分支及多层辅助信息改善梯度信号。GELAN 将 CSP 与 ELAN 的思路结合，允许不同计算块参与特征聚合。 | PGI 回答「训练时如何获得更有用的梯度」，GELAN 回答「主网络如何组织层与聚合特征」。推理使用主分支。 | [论文](https://arxiv.org/abs/2402.13616) · [仓库](https://github.com/WongKinYiu/yolov9) |
-| YOLOv10 | **一致双重分配与免 NMS。** 一对多头为每个真实框提供多个正样本，保证训练监督充分。一对一头学习为每个真实框选择一个预测。两头采用一致的匹配度量，推理只使用一对一头。同时优化分类头与下采样结构。 | 免 NMS 的核心是训练出一对一的预测路径，推理沿这条路径输出结果。训练时仍使用一对多分支，因此可以同时保留密集监督和端到端推理。 | [论文](https://arxiv.org/abs/2405.14458) · [仓库](https://github.com/THU-MIG/yolov10) |
-| YOLO11 | **C3k2、C2PSA 与轻量分类头。** 用 C3k2 替换部分 C2f，调整骨干与 neck 的计算块。在 SPPF 后引入 C2PSA，在部分通道上建模空间关系。分类分支使用深度可分离卷积减少计算。 | 与 v8 比，重点变化在特征提取和分类头。默认检测沿用无锚框定位、DFL 距离回归和 NMS。 | [模型文档](https://docs.ultralytics.com/models/yolo11/) · [架构说明](https://docs.ultralytics.com/guides/yolo-architecture/) |
-| YOLOv12 | **Area Attention 与 R-ELAN。** 区域注意力将特征图划为若干区域，在区域内计算注意力，控制计算开销。R-ELAN 增加残差路径与特征聚合，改善深层网络优化。论文也采用 FlashAttention 等实现优化。 | 这一版把注意力作为检测网络的重点设计。可以对比 YOLO11 的局部引入与 v12 的区域注意力设计，讨论显存、延迟与硬件实现。 | [论文](https://arxiv.org/abs/2502.12524) · [仓库](https://github.com/sunsmarterjie/yolov12) |
-| YOLOv13 | **HyperACE 与 FullPAD。** HyperACE 用自适应超边关联多个位置，进行高阶特征聚合。FullPAD 将增强特征分发到骨干、neck 到检测头的多个阶段，并采用深度可分离卷积构造部分轻量模块。 | 与 v12 的区域内成对注意力相比，v13 的切入点是用超边组织多位置关联，并把聚合后的信息送回多个阶段。 | [论文](https://arxiv.org/abs/2506.17733) · [仓库](https://github.com/iMoonLab/yolov13) |
-| YOLO26 | **直接框回归与可选免 NMS。** 去除 DFL 分布解码，直接预测四边距离，简化检测头与导出图。支持一对一免 NMS 和一对多配合 NMS 两条路径。训练使用 Progressive Loss、面向小目标的 STAL 及 MuSGD。 | 相比 YOLO11，YOLO26 改用了直接框回归，增加了免 NMS 推理路径，并调整了训练配方。与 YOLOv10 比，两者都有一对一免 NMS 路径，YOLO26 还简化了框回归与导出。 | [模型文档](https://docs.ultralytics.com/models/yolo26/) · [训练配方](https://docs.ultralytics.com/guides/yolo26-training-recipe/) |
+| YOLOv1 | **[整体检测](#yolo-tech-boxes)。** 将输入图像划成网格，目标中心落在哪一格，就由该格负责。每格预测多个候选框及其置信度，但共享一组类别概率。原版用平方误差训练，对框的宽高取平方根后计算误差。 | 单个网络一次前向给出框和类别，确立了实时单阶段检测的基本形式。粗网格和每格共享类别限制了密集小目标的区分。 | [论文](https://arxiv.org/abs/1506.02640) · [Darknet](https://pjreddie.com/darknet/yolov1/) |
+| YOLOv2 | **[锚框与多尺度训练](#yolo-tech-boxes)。** 对真实框宽高做聚类，用基于 IoU 的距离选择锚框尺寸。框中心通过 sigmoid 约束在负责的网格附近。加入 BatchNorm、高分辨率分类预训练，并在训练期间切换输入分辨率。 | 相比 v1，v2 用锚框先验和相对偏移来回归框。多尺度训练是换输入尺寸，v3 的多尺度检测则是在一次前向里同时用多层特征预测。 | [论文](https://arxiv.org/abs/1612.08242) · [Darknet](https://pjreddie.com/darknet/yolo/) |
+| YOLOv3 | **[三尺度预测](#yolo-tech-scales)。** 以残差结构 Darknet-53 为骨干，将深层特征上采样后与较浅层特征拼接，在三个分辨率上分别预测。检测头沿用锚框，分别输出框、objectness 和独立的 sigmoid 类别分数。 | v3 将预测扩展到三个尺度，同时利用高分辨率层的密集采样与低分辨率层的强语义。独立 sigmoid 也允许多个类别得分同时较高。 | [报告](https://arxiv.org/abs/1804.02767) · [Darknet](https://pjreddie.com/darknet/yolo/) |
+| YOLOv4 | **结构、增强和损失组合。** [CSPDarknet53 的 CSP](#yolo-tech-csp) 结构拆分并融合特征路径，[SPP](#yolo-tech-spp) 用多种池化尺度聚合上下文，[PAN](#yolo-tech-scales) 加强不同分辨率之间的双向信息流。训练使用 [Mosaic](#yolo-tech-augmentation) 拼图增强，框回归采用 [CIoU](#yolo-tech-augmentation)。 | 沿用经典锚框式预测，重点是系统组合多个改动。Mosaic 改变训练输入，部署时不执行。SPP 和 PAN 位于网络中，会参与推理。 | [论文](https://arxiv.org/abs/2004.10934) · [作者仓库](https://github.com/AlexeyAB/darknet) |
+| YOLOv5（经典锚框版） | **训练配方与导出。** [C3](#yolo-tech-csp) 采用分流再融合的结构，[PAN](#yolo-tech-scales) 式 neck 融合多个尺度。[Mosaic](#yolo-tech-augmentation) 增加训练图像组合，[AutoAnchor](#yolo-tech-boxes) 检查或重新拟合锚框。独立仓库从 v6.0 起用 [SPPF](#yolo-tech-spp) 替代 [SPP](#yolo-tech-spp)，并以步幅卷积替代 [Focus](#yolo-tech-spp)，改善导出兼容性。 | 这里的 v6.0 是 YOLOv5 仓库的发布标签。经典 v5 仍用锚框与 objectness，工程价值是同一套 PyTorch 脚本可以训练、验证和导出。 | [仓库](https://github.com/ultralytics/yolov5) · [v6.0 发布记录](https://github.com/ultralytics/yolov5/releases/tag/v6.0) |
+| YOLOX（独立分支） | **[无锚框、解耦头与 SimOTA](#yolo-tech-assignment)。** 以特征点预测框，省去预设锚框形状。分类和回归用各自的卷积分支。SimOTA 根据分类和定位代价，从候选位置里为每个真实框动态挑选若干正样本。训练结合 [Mosaic](#yolo-tech-augmentation) 与 [MixUp](#yolo-tech-augmentation)。 | 无锚框改变框的表示，解耦头改变分支结构，SimOTA 改变训练时的正样本分配。原版 ByteTrack 用 YOLOX 提供检测框。 | [论文](https://arxiv.org/abs/2107.08430) · [仓库](https://github.com/Megvii-BaseDetection/YOLOX) · [ByteTrack](https://github.com/FoundationVision/ByteTrack) |
+| YOLOv6 | **[部署友好的重参数化](#yolo-tech-rep)。** 小模型用 EfficientRep 和 Rep-[PAN](#yolo-tech-scales)，在训练阶段使用多分支卷积，部署时将可融合的分支折叠成单路卷积。v3.0 增加双向连接 [BiC](#yolo-tech-scales)，加强多尺度融合，并用锚框辅助分支和自蒸馏提供训练监督。 | 这是美团的工业检测分支。重参数化改变训练与部署时的表示形式。v3.0 的锚框辅助分支在推理时移除，主检测头仍按无锚框方式工作。 | [原论文](https://arxiv.org/abs/2209.02976) · [v3.0 论文](https://arxiv.org/abs/2301.05586) · [仓库](https://github.com/meituan/YOLOv6) |
+| YOLOv7 | **[E-ELAN、缩放与辅助监督](#yolo-tech-rep)。** E-ELAN 改进层聚合与梯度路径。对含拼接层的结构协同调整深度和宽度。计划式重参数化按所在结构选择融合方式。辅助头增加训练监督，标签分配由主头预测引导，并区分较粗和较细的正样本集合。 | E-ELAN 是架构设计，辅助头属于训练策略，推理只保留主检测头。经典 YOLOv7 仍采用锚框式预测。 | [论文](https://arxiv.org/abs/2207.02696) · [仓库](https://github.com/WongKinYiu/yolov7) |
+| YOLOv8 | **[C2f](#yolo-tech-csp)、[无锚框解耦头](#yolo-tech-assignment)与分布式框回归。** [C2f](#yolo-tech-csp) 拼接不同深度的中间特征。检测头分别预测类别与框，从网格点预测框到四边的距离。[Task-Aligned](#yolo-tech-assignment) 分配结合分类分数与 IoU 选正样本。用 [CIoU](#yolo-tech-augmentation) 与 [DFL](#yolo-tech-dfl) 训练框回归，[DFL](#yolo-tech-dfl) 将每条边的距离表示为离散分布。 | 和经典 v5 比，v8 从锚框偏移与独立 objectness 改为基于特征点的框预测及类别打分，训练分配也不同。标准检测推理仍用 NMS。 | [模型文档](https://docs.ultralytics.com/models/yolov8/) · [架构说明](https://docs.ultralytics.com/guides/yolo-architecture/) · [仓库](https://github.com/ultralytics/ultralytics) |
+| YOLOv9 | **[PGI 与 GELAN](#yolo-tech-pgi)。** PGI 通过训练时的辅助可逆分支及多层辅助信息改善梯度信号。GELAN 将 CSP 与 ELAN 的思路结合，允许不同计算块参与特征聚合。 | PGI 回答「训练时如何获得更有用的梯度」，GELAN 回答「主网络如何组织层与聚合特征」。推理使用主分支。 | [论文](https://arxiv.org/abs/2402.13616) · [仓库](https://github.com/WongKinYiu/yolov9) |
+| YOLOv10 | **[一致双重分配与免 NMS](#yolo-tech-nms)。** 一对多头为每个真实框提供多个正样本，保证训练监督充分。一对一头学习为每个真实框选择一个预测。两头采用一致的匹配度量，推理只使用一对一头。同时优化分类头与[下采样结构](#yolo-tech-nms)。 | 免 NMS 的核心是训练出一对一的预测路径，推理沿这条路径输出结果。训练时仍使用一对多分支，因此可以同时保留密集监督和端到端推理。 | [论文](https://arxiv.org/abs/2405.14458) · [仓库](https://github.com/THU-MIG/yolov10) |
+| YOLO11 | **[C3k2](#yolo-tech-csp)、[C2PSA](#yolo-tech-attention) 与轻量分类头。** 用 [C3k2](#yolo-tech-csp) 替换部分 [C2f](#yolo-tech-csp)，调整骨干与 neck 的计算块。在 [SPPF](#yolo-tech-spp) 后引入 [C2PSA](#yolo-tech-attention)，在部分通道上建模空间关系。分类分支使用深度可分离卷积减少计算。 | 与 v8 比，重点变化在特征提取和分类头。默认检测沿用无锚框定位、DFL 距离回归和 NMS。 | [模型文档](https://docs.ultralytics.com/models/yolo11/) · [架构说明](https://docs.ultralytics.com/guides/yolo-architecture/) |
+| YOLOv12 | **[Area Attention 与 R-ELAN](#yolo-tech-attention)。** 区域注意力将特征图划为若干区域，在区域内计算注意力，控制计算开销。R-ELAN 增加残差路径与特征聚合，改善深层网络优化。论文也采用 FlashAttention 等实现优化。 | 这一版把注意力作为检测网络的重点设计。可以对比 YOLO11 的局部引入与 v12 的区域注意力设计，讨论显存、延迟与硬件实现。 | [论文](https://arxiv.org/abs/2502.12524) · [仓库](https://github.com/sunsmarterjie/yolov12) |
+| YOLOv13 | **[HyperACE 与 FullPAD](#yolo-tech-hypergraph)。** HyperACE 用自适应超边关联多个位置，进行高阶特征聚合。FullPAD 将增强特征分发到骨干、neck 到检测头的多个阶段，并采用深度可分离卷积构造部分轻量模块。 | 与 v12 的区域内成对注意力相比，v13 的切入点是用超边组织多位置关联，并把聚合后的信息送回多个阶段。 | [论文](https://arxiv.org/abs/2506.17733) · [仓库](https://github.com/iMoonLab/yolov13) |
+| YOLO26 | **[直接框回归](#yolo-tech-dfl)与[可选免 NMS](#yolo-tech-nms)。** 去除 [DFL](#yolo-tech-dfl) 分布解码，直接预测四边距离，简化检测头与导出图。支持一对一免 NMS 和一对多配合 NMS 两条路径。训练使用 [Progressive Loss、面向小目标的 STAL 及 MuSGD](#yolo-tech-yolo26-training)。 | 相比 YOLO11，YOLO26 改用了直接框回归，增加了免 NMS 推理路径，并调整了训练配方。与 YOLOv10 比，两者都有一对一免 NMS 路径，YOLO26 还简化了框回归与导出。 | [模型文档](https://docs.ultralytics.com/models/yolo26/) · [训练配方](https://docs.ultralytics.com/guides/yolo26-training-recipe/) |
 
 截至 2026-12-18，Ultralytics 将 YOLO27 列为预告，权重、代码与包支持尚未开放。社区曾以 YOLOv14 为名发布一篇研究跨成像域检测的预印本，arXiv 已标注撤回。发布状态可回查 [Ultralytics 模型总览](https://docs.ultralytics.com/models/) · [YOLO27 预告](https://docs.ultralytics.com/models/yolo27/) · [YOLOv14 档案](https://arxiv.org/abs/2608.04720)。
+
+<span id="yolo-techniques"></span>
+
+### YOLO 关键技术详解
+
+<span id="yolo-tech-boxes"></span>
+
+#### 网格预测、锚框与无锚框
+
+- **YOLOv1 的网格预测。** 原版以 7×7 网格为例。物体中心落入哪一格，就由哪一格学习它。该格的两个候选框各预测位置和置信度，并共享一组条件类别概率。训练时选当前 IoU 较高的候选框负责回归，宽高取平方根后计算平方误差，减弱大框的绝对尺寸误差在损失中的占比。
+- **YOLOv2 的锚框与尺寸聚类。** 先把真实框放在同一中心，用宽、高得出形状 IoU，以 `1 − IoU` 为聚类距离。用聚类中心作为预设宽高。预测中心用 sigmoid 约束在网格内，预测尺寸以锚框宽高为基准进行调整。AutoAnchor 用自定义数据的宽高检查已有锚框覆盖情况，并可重新搜索锚框。
+- **无锚框。** 每个特征点可以直接预测物体框。以 v8 为例，若采样点是 (10, 20)，预测到左、上、右、下边界的距离为 (2, 3, 4, 5)，解码后的两角就是 (8, 17) 和 (14, 25)。坐标与距离若以特征图为单位，映射回输入图时还需乘以步幅。经典锚框头的框、objectness 和类别输出可对照 DL 的解码示例。
+
+[YOLOv1](https://arxiv.org/abs/1506.02640) · [YOLOv2](https://arxiv.org/abs/1612.08242) · [YOLOv5 AutoAnchor](https://github.com/ultralytics/yolov5/blob/v6.0/utils/autoanchor.py) · [DL 的 YOLO 解码示例](/DL/#dl-yolo)
+
+<span id="yolo-tech-scales"></span>
+
+#### 多尺度与特征融合
+
+**多尺度训练**是在训练中改输入分辨率。YOLOv2 借由全卷积结构定期切换训练尺寸，模型学到对不同输入尺寸更稳健的表示。**多尺度预测**是在同一次推理中对多个特征层分别预测。YOLOv3 将深层特征上采样并与浅层特征拼接。以常见的 640×640 输入为例，步幅 8、16、32 分别得到 80×80、40×40、20×20 个预测位置，小目标可在高分辨率层得到更密的采样。
+
+**PAN / BiC。** FPN 从深层向高分辨率层传递语义。PAN 又增加自底向上的路径，让定位信息流回低分辨率层。YOLOv6 v3.0 的 BiC 在特征融合节点进一步引入相邻的高分辨率特征，经过尺寸对齐后融合。比较不同 neck 时可看各尺度的输出形状、拼接后的通道数和实际推理开销。
+
+[YOLOv2](https://arxiv.org/abs/1612.08242) · [YOLOv3](https://arxiv.org/abs/1804.02767) · [YOLOv4](https://arxiv.org/abs/2004.10934) · [YOLOv6 v3.0](https://arxiv.org/abs/2301.05586) · [小目标检测](/DL/#dl-small-objects)
+
+<span id="yolo-tech-csp"></span>
+
+#### CSP、C3、C2f 与 C3k2
+
+CSP 将特征分流，一路经过较深的计算块，另一路走更短的路径，最后拼接融合。经典 v5 的 C3 将这种分流、Bottleneck 堆叠和融合做成模块。v8 的 C2f 先投影再分块，将多个 Bottleneck 的中间输出一并拼接，因此融合层能看到不同深度的表示。YOLO11 的 C3k2 延续 C2f 一类的聚合框架，可按配置用 C3k 或 Bottleneck 组织内部块。比较这些模块时，关注**哪些分支经过计算、哪些中间输出进入最终拼接**。
+
+[YOLOv5 v6.0 模块](https://github.com/ultralytics/yolov5/blob/v6.0/models/common.py) · [Ultralytics 架构说明](https://docs.ultralytics.com/guides/yolo-architecture/)
+
+<span id="yolo-tech-spp"></span>
+
+#### SPP、SPPF 与 Focus
+
+YOLOv4 的 SPP 在同一特征图上做多种窗口尺寸的最大池化，拼接原特征与池化结果，在保持空间尺寸的同时引入更大范围的上下文。v5 的 SPPF 用连续三个步幅为 1 的 5×5 最大池化产生相当于 5×5、9×9、13×13 的窗口覆盖，再拼回原特征。早期 v5 的 Focus 将图像按行列奇偶切成四组并沿通道拼接。v5 v6.0 用步幅为 2 的卷积替换了这套切片操作，便于导出。
+
+[YOLOv4](https://arxiv.org/abs/2004.10934) · [YOLOv5 v6.0 发布记录](https://github.com/ultralytics/yolov5/releases/tag/v6.0)
+
+<span id="yolo-tech-augmentation"></span>
+
+#### Mosaic、MixUp 与 CIoU
+
+Mosaic 把四张图按随机中心拼到一个画布，同时缩放、平移和裁剪对应的标注框。模型会看到更多尺度和上下文组合。MixUp 将两张图按系数混合，目标检测实现可一起保留两张图的标注，具体权重由训练实现决定。两者用于训练数据构造。CIoU 则是框回归损失，在重叠度之外考虑中心距离与宽高比，让回归同时关注位置和形状。
+
+[YOLOv4 论文](https://arxiv.org/abs/2004.10934) · [YOLOX 论文](https://arxiv.org/abs/2107.08430) · [DL 的 IoU 系列损失](/DL/#dl-losses)
+
+<span id="yolo-tech-assignment"></span>
+
+#### 解耦检测头、SimOTA 与 Task-Aligned 分配
+
+- **解耦头。** 同一尺度的特征分别送入分类和框回归分支，两路用各自的卷积学习。YOLOX 另外预测 objectness，Ultralytics v8 的标准检测头输出类别与框距离分布。
+- **SimOTA。** YOLOX 先限制候选位置，用分类和定位代价衡量「某个预测是否适合负责这个真实框」。再依据候选框的 IoU 动态确定每个真实框的正样本数量，并选代价较低的候选。一个预测匹配多个对象时需消解冲突。
+- **Task-Aligned。** v8 用分类得分和定位质量的组合对候选排序，通常在真实框内选择 top-k 位置。因此一个类别分数高、定位很差的候选未必能排在前面。SimOTA 的候选数量随样本质量变化，Task-Aligned 则用对齐分数做排名并选取候选。
+
+[YOLOX 论文](https://arxiv.org/abs/2107.08430) · [Ultralytics 样本分配实现](https://docs.ultralytics.com/reference/utils/tal/)
+
+<span id="yolo-tech-dfl"></span>
+
+#### DFL 与直接框回归
+
+v8 和 YOLO11 的框分支为每条边预测一组距离分桶的 logits，softmax 后用期望值解码。若目标距离为 3.25，DFL 对相邻的桶 3 和 4 分别赋权 0.75 和 0.25。训练中还可用 CIoU 监督解码后的整框。YOLO26 的检测头直接预测四条边的距离，省去多分桶 softmax 和期望计算。回归表示和是否执行 NMS 可以分别选择。
+
+[Generalized Focal Loss](https://arxiv.org/abs/2006.04388) · [Ultralytics 架构说明](https://docs.ultralytics.com/guides/yolo-architecture/)
+
+<span id="yolo-tech-rep"></span>
+
+#### 重参数化、E-ELAN 与辅助头
+
+**结构重参数化。** EfficientRep / Rep-PAN 等模块可在训练时使用 3×3、1×1 和可用的恒等分支。部署时把每支的 BN 折叠进卷积，再将 1×1 核与恒等映射转成同尺寸的 3×3 核，累加权重和偏置。分支输出相加与单卷积在数学上等价。YOLOv7 的计划式重参数化还考虑外层已有残差或拼接路径，按模块位置决定是否保留内部恒等分支。
+
+**E-ELAN 与辅助监督。** YOLOv7 用扩展、重排和合并来组织计算路径，并在含拼接层的模型里协同调整深度与通道宽度。训练时辅助头承接额外监督，主头预测引导粗、细标签分配，辅助头可以覆盖更宽的候选范围。v6 v3.0 的锚框辅助训练也在训练阶段增加监督，部署时使用主头。
+
+[YOLOv6](https://arxiv.org/abs/2209.02976) · [YOLOv6 v3.0](https://arxiv.org/abs/2301.05586) · [YOLOv7](https://arxiv.org/abs/2207.02696)
+
+<span id="yolo-tech-pgi"></span>
+
+#### PGI 与 GELAN
+
+PGI 在 v9 训练时增加辅助可逆分支，并聚合来自多个层级的辅助监督信息，使主分支更新时能获得更充分的梯度信号。部署时移除辅助分支。GELAN 则把 CSP 的分流思路和 ELAN 的层聚合结合，允许组合不同计算块，属于主网络结构。前者影响训练信号，后者影响特征传播和推理计算。
+
+[YOLOv9 论文](https://arxiv.org/html/2402.13616)
+
+<span id="yolo-tech-nms"></span>
+
+#### 一致双重分配与免 NMS
+
+密集检测的多个预测可能同时覆盖一个目标，常规流程会用 NMS 去重。YOLOv10 同时训练一对多和一对一两个头。一对多给每个物体提供多处监督。一对一为每个物体挑选单一的正样本，两头使用一致的匹配度量。推理只用一对一头，仍可做置信度筛选或 top-k 截断。v10 也将空间下采样和通道调整拆开，并使用轻量分类头来降低网络开销。YOLO26 提供一对一免 NMS 与一对多配合 NMS 两种检测路径。
+
+[YOLOv10 论文](https://arxiv.org/html/2405.14458) · [YOLO26 文档](https://docs.ultralytics.com/models/yolo26/)
+
+<span id="yolo-tech-attention"></span>
+
+#### C2PSA、Area Attention 与 R-ELAN
+
+YOLO11 的 C2PSA 在深层特征上让部分通道进入注意力块，再和旁路通道融合，控制注意力计算的范围。YOLOv12 的 Area Attention 从空间维度切分特征图，让每个位置与所在区域内的位置交互。R-ELAN 在层聚合中加入残差路径，帮助较深网络传递训练信号。论文也使用 FlashAttention 优化注意力计算时的内存读写。区域划分决定哪些位置可以直接交互，FlashAttention 改善同一注意力计算的执行方式。
+
+[Ultralytics 架构说明](https://docs.ultralytics.com/guides/yolo-architecture/) · [YOLOv12 论文](https://arxiv.org/html/2502.12524)
+
+<span id="yolo-tech-hypergraph"></span>
+
+#### HyperACE 与 FullPAD
+
+HyperACE 将多尺度特征位置视为节点，让模型学习将若干相关节点连到一条超边，并经超边聚合后更新节点。举例来说，遮挡场景里多个可见部件可以作为一组关联特征参与聚合。FullPAD 再将这份增强特征送往骨干、特征融合层和检测头附近的多个阶段。一个模块负责聚合关联信息，另一个负责把聚合结果送回预测链路。
+
+[YOLOv13 论文](https://arxiv.org/html/2506.17733)
+
+<span id="yolo-tech-yolo26-training"></span>
+
+#### YOLO26 的 ProgLoss、STAL 与 MuSGD
+
+- **ProgLoss。** 在训练过程中逐步调整一对多和一对一分支的损失权重，让训练重心逐渐转向部署使用的一对一头。具体权重可在 `E2ELoss` 的更新逻辑里查看。
+- **STAL。** 小框在下采样后的网格上可能覆盖不到候选点。Ultralytics 的 Task-Aligned 实现会对特定小框放宽候选区域，让它们更容易参与匹配，再根据对齐得分筛选训练样本。
+- **MuSGD。** 将 Muon 风格的更新与 SGD 结合用于训练，属于优化器配置。复现实验时应查看权重对应的训练配方、优化器及参数组。
+
+[YOLO26 模型说明](https://docs.ultralytics.com/models/yolo26/) · [训练配方](https://docs.ultralytics.com/guides/yolo26-training-recipe/) · [损失实现](https://docs.ultralytics.com/reference/utils/loss/) · [分配实现](https://docs.ultralytics.com/reference/utils/tal/)
+
+[返回 YOLO 版本表](#yolo-versions)
 
 ### 各版本之间的联系
 
