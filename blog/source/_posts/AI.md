@@ -195,6 +195,17 @@ bridge 在 Windows 上使用计划任务维持后台服务。每个 profile 的�
 | `OpenMontage` | [OpenMontageInc/OpenMontage](https://github.com/OpenMontageInc/OpenMontage) | 包含 Skills 和工具的视频制作系统，统筹研究、脚本、素材搜索或生成、配音、字幕、剪辑、合成和成片检查。 |
 | `HyperFrames` | [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) | 用 HTML/CSS/JavaScript、媒体素材和动画制作及编辑视频，渲染为 MP4；提供 Skill、CLI 和桌面 Studio，适合动态字幕、产品演示和科普动画。 |
 | `AutoClip` | [zhouxiaoka/autoclip](https://github.com/zhouxiaoka/autoclip) | 将播客、访谈、课程和直播录像自动剪成短视频，提供精彩片段提取、人物跟踪、横转竖、字幕、封面和标题；支持桌面、CLI/MCP 及 Skill 入口。 |
+| `EditDJI` | [lumibrew/EditDJI](https://github.com/lumibrew/EditDJI) | 为大疆素材建立本地索引，筛选镜头并交给 Codex 等助手剪 Vlog，也能导出 3 秒 Live 视频和竖屏三拼。 |
+
+### EditDJI 本地选片与剪辑
+
+EditDJI 以独立项目运行，仓库里的 `AGENTS.md` 定义助手的剪辑流程。导入时递归扫描 MP4、MOV、M4V 和 MKV，提取代表帧、记录相机和色彩信息，并缓存索引、收藏和手动选区。同一批素材可以复用索引剪多个版本。选片台可比较相似镜头，启用可选的 ChineseCLIP 模型后可用中文描述搜画面。普通短片由能访问本地素材、看图和执行命令的助手编排并调用 FFmpeg 渲染。 [导入实现](https://github.com/lumibrew/EditDJI/blob/main/scripts/catalog.py) · [助手接入指南](https://github.com/lumibrew/EditDJI/blob/main/docs/assistants.md)
+
+1. 在 Windows 11 上准备 Python 3.12–3.14、FFmpeg 和 FFprobe。下载并解压项目，在 Codex 中打开项目根目录。想在网页里人工浏览时，可以双击 `Start EditDJI.cmd`，再选择「导入活动」。
+2. 给助手素材路径、选片范围、目标时长和想保留的现场声。混放旧成片和原片时，明确限定原片文件名或在选片台排除旧稿。先看方案可要求 `plan`，需要直接出初剪可要求 `first-cut`，后者包含分镜、渲染和成片检查。
+3. 调色先核对相机与拍摄模式，再决定技术还原。自动 LUT 匹配支持有对应文件的 D-Log 和 D-Log 2，HLG 有单独的 SDR 预览处理。风格 LUT 可按需使用。Live 导出得到 3 秒 MP4，转成实况照片在手机端完成。
+
+[安装与选片台说明](https://github.com/lumibrew/EditDJI/blob/main/docs/start.md) · [剪辑制作手册](https://github.com/lumibrew/EditDJI/blob/main/docs/editing.md)
 
 ### OpenMontage、HyperFrames 与 AutoClip 怎么选
 
