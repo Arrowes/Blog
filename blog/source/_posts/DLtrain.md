@@ -220,6 +220,20 @@ total_loss = loss_1 + loss_2
 
 AMP（Automatic Mixed Precision，自动混合精度）让不同运算使用合适的精度，在兼顾数值稳定性的同时，提高训练速度并减少部分显存开销。实际收益取决于硬件、模型和算子，并不意味着显存占用一定减半。
 
+### FP32、FP16 与 BF16 对比
+
+| 特性 | FP32（单精度） | FP16（半精度） | BF16（bfloat16） |
+| --- | --- | --- | --- |
+| 总位数 | 32 bit | 16 bit | 16 bit |
+| 符号位（Sign） | 1 bit | 1 bit | 1 bit |
+| 指数位（Exponent） | 8 bit | 5 bit | 8 bit |
+| 尾数字段（Mantissa） | 23 bit | 10 bit | 7 bit |
+| 最大有限正数 | ≈ 3.403 × 10<sup>38</sup> | 65,504 | ≈ 3.390 × 10<sup>38</sup> |
+| 最小正正规数 | ≈ 1.18 × 10<sup>−38</sup> | ≈ 6.10 × 10<sup>−5</sup> | ≈ 1.18 × 10<sup>−38</sup> |
+| 有效十进制精度 | 约 7 位 | 约 3–4 位 | 约 2–3 位 |
+
+BF16 的指数位与 FP32 一样多，正规数的指数范围相同。BF16 的尾数位比 FP16 少，因此在相同量级下可表示的数更稀疏。[Google Cloud 的浮点格式说明](https://cloud.google.com/blog/products/ai-machine-learning/bfloat16-the-secret-to-high-performance-on-cloud-tpus)
+
 | 工具 | 所属框架 | 主要职责 |
 | --- | --- | --- |
 | `torch.autocast` | PyTorch | 在指定区域内，按算子规则选择计算精度 |
