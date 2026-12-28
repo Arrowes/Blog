@@ -401,6 +401,18 @@ git bundle create xxxx.bundle HEAD~2..HEAD  #最近两次commit
 git bundle create xxxx.bundle old_commit..new_commit #包含 old_commit 之后到 new_commit 的提交。
 git pull ../xxxx.bundle HEAD
 ```
+## Git HTTPS 凭据保存
+
+如果通过 HTTPS 拉取或推送时反复输入账号和密码，可以为当前 Linux 用户启用 Git 的凭据保存功能。
+
+```sh
+git config --global credential.helper store
+```
+
+下次成功认证后，Git 会保存凭据，后续访问同一远程服务时可以复用。使用 GitHub 的个人访问令牌时，在密码提示处输入令牌。
+
+`store` 会将密码或令牌以明文保存在磁盘上，通常写入 `~/.git-credentials`。[Git 官方文档](https://git-scm.com/docs/git-credential-store)
+
 ## 公钥和私钥
 ```sh
 # 按提示选择密钥存储路径（默认是 ~/.ssh/id_rsa），并设置密码短语（可选）。
