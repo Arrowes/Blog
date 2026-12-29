@@ -28,6 +28,16 @@ tags:
 打开自动白平衡, 然后开手动, 能避免色温跳变
 多使用升格降格技巧
 
+## 小米手环 10 Pro 遥控 Osmo Action 5 Pro
+
+[MiBandRemoteControl](https://github.com/Calciferx/MiBandRemoteControl) 通过蓝牙让手环直连相机，可用于开始或停止录像、唤醒相机，也支持手势触发。配对完成后无需手机中转。
+
+[v1.0.0 发布版](https://github.com/Calciferx/MiBandRemoteControl/releases/tag/v1.0.0) 仅适用于固件为 `3.101.043` 的小米手环 10 Pro。按项目说明，Osmo Action 5 Pro 的固件需为 `01.04.08.10` 或更新版本。以下步骤来自项目文档，尚未实测。
+
+1. 从发布页下载 `dji-remote-installer-10p-3.101.043.bin`。用 AstroBox 连接手环，把文件作为**表盘**导入。[AstroBox 本地资源安装说明](https://abox.run/docs/usage/resource)
+2. 在手环上切换到「DJI 遥控安装器」，点击「一键安装并加载」。看到应用列表里的「DJI 遥控」后，即可切回日常表盘。
+3. 在相机的「设置 → 蓝牙遥控器」里开启「唤醒相机」。在手环的「DJI 遥控 → 高级设置」里选择「配对/重连相机」，并在相机上确认校验码 `1234`。
+
 # 调色笔记
 <img alt="图 7" src="https://raw.githubusercontent.com/Arrowes/Blog/main/images/Photograph-rrl.png" width=30%/>  
 
