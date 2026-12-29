@@ -169,15 +169,14 @@
   text-align: center
 
 .search-popup
-  --search-surface: #eef1f4
-  --search-field: #e3e9ef
-  --search-divider: #cbd4df
-  --search-title: #243a50
-  --search-copy: #495765
-  --search-accent: #9a3d20
+  --search-surface: #f0f0f0
+  --search-field: #e4e4e4
+  --search-divider: #cecece
+  --search-title: #252525
+  --search-copy: #505050
   background: var(--search-surface)
   border-radius: 12px
-  box-shadow: 0 14px 45px rgba(15, 23, 42, .24)
+  box-shadow: 0 14px 45px rgba(0, 0, 0, .24)
   box-sizing: border-box
   display: flex
   flex-direction: column
@@ -196,12 +195,11 @@
     top: 12px
 
   @media (prefers-color-scheme: dark)
-    --search-surface: #222b35
-    --search-field: #2c3947
-    --search-divider: #435062
-    --search-title: #e1ebf5
-    --search-copy: #b9c7d5
-    --search-accent: #ffbe9f
+    --search-surface: #242424
+    --search-field: #303030
+    --search-divider: #484848
+    --search-title: #ededed
+    --search-copy: #c4c4c4
 
   .search-header
     align-items: center
@@ -310,7 +308,7 @@
 
   .search-keyword
     border-bottom: 0
-    color: var(--search-accent)
+    color: var(--search-title)
 
   .search-history
     display: flex

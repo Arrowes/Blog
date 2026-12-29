@@ -32,5 +32,5 @@ test('uses fresh search script and stylesheet cache versions', () => {
   const head = fs.readFileSync(path.join(__dirname, '..', 'themes', 'hexo-theme-next', 'layout', '_partials', 'head', 'head.swig'), 'utf8');
 
   assert.match(searchLoader, /local-search\.js\?v=20260919/);
-  assert.match(head, /main\.css\?v=20261229/);
+  assert.match(head, /main\.css\?v=20261229-2/);
 });
