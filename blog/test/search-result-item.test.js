@@ -12,7 +12,7 @@ const sandbox = {
 };
 vm.runInNewContext(source, sandbox);
 
-test('renders an expanded article with a linked sticky header and collapsible snippets', () => {
+test('renders an expanded article with a linked title and collapsible snippets', () => {
   const renderSearchResultItem = sandbox.module.exports;
   assert.equal(typeof renderSearchResultItem, 'function', 'search result renderer is missing');
 
@@ -32,5 +32,5 @@ test('uses fresh search script and stylesheet cache versions', () => {
   const head = fs.readFileSync(path.join(__dirname, '..', 'themes', 'hexo-theme-next', 'layout', '_partials', 'head', 'head.swig'), 'utf8');
 
   assert.match(searchLoader, /local-search\.js\?v=20260919/);
-  assert.match(head, /main\.css\?v=20260919/);
+  assert.match(head, /main\.css\?v=20261229/);
 });
